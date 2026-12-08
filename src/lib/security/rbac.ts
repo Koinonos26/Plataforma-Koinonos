@@ -87,7 +87,13 @@ export function can(role: UserRole, permission: Permission): boolean {
 /** Roles que pueden ingresar solo con contraseña (el resto exige segundo factor). */
 export const rolesWithoutMandatoryMfa: readonly UserRole[] = ["PATIENT", "GUARDIAN"];
 
-export function requiresMfa(roles: readonly UserRole[]): boolean {
+/**
+ * Segundo factor obligatorio para todo rol que no sea paciente o apoderado.
+ * Excepción decidida por Rodrigo (08-12): en el entorno de pruebas
+ * (APP_ENV=staging) nadie usa segundo factor. Producción no cambia.
+ */
+export function requiresMfa(roles: readonly UserRole[], env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.APP_ENV === "staging") return false;
   return roles.some((r) => !rolesWithoutMandatoryMfa.includes(r));
 }
 

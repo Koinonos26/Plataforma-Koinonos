@@ -280,3 +280,11 @@ describe("orígenes permitidos en pruebas", () => {
     expect(allowedOrigins({ ...env, APP_ENV: "production" })).toEqual(["https://k.vercel.app"]);
   });
 });
+
+describe("segundo factor en pruebas", () => {
+  it("staging no lo exige; producción sí", async () => {
+    const { requiresMfa } = await import("@/lib/security/rbac");
+    expect(requiresMfa(["ADMIN"], { APP_ENV: "staging" } as unknown as NodeJS.ProcessEnv)).toBe(false);
+    expect(requiresMfa(["ADMIN"], { APP_ENV: "production" } as unknown as NodeJS.ProcessEnv)).toBe(true);
+  });
+});
