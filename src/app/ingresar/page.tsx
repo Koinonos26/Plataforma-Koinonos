@@ -16,6 +16,7 @@ const notices: Record<string, string> = {
   "claveunica-error": "No pudimos completar el ingreso con ClaveÚnica. Inténtalo de nuevo.",
   "google-no-disponible": "El ingreso con Google aún no está configurado.",
   "google-sin-cuenta": "Tu correo de Google no está asociado a una cuenta de KOINONOS. Crea tu cuenta primero con ese mismo correo.",
+  "google-sin-cuenta-equipo": "Ese correo de Google no está habilitado para el equipo. Pide a administración que te dé acceso, o ingresa por \"Pacientes y familias\".",
   "google-cancelado": "Cancelaste el ingreso con Google.",
   "google-error": "No pudimos completar el ingreso con Google. Inténtalo de nuevo.",
   "cuenta-inactiva": "Tu cuenta está inactiva. Escríbenos para revisarla.",
@@ -51,7 +52,7 @@ export default async function IngresarPage({ searchParams }: { searchParams: Pro
         <div className="mt-6">
           <LoginForm audience={audience} next={sp.next} initialStep={initialStep} notice={sp.motivo ? notices[sp.motivo] : undefined} claveUnica={claveUnica} google={googleConfig() !== null} />
         </div>
-        {audience === "publico" && <p className="mt-6 text-center">¿Primera vez? <Link className="font-semibold underline" href="/triaje">Haz el triaje</Link> o <Link className="font-semibold underline" href="/registro">crea tu cuenta</Link>.</p>}
+        {audience === "publico" && <p className="mt-6 text-center">¿Primera vez? <Link className="font-semibold underline" href="/triaje">Haz el triaje</Link> o entra con Google y crearemos tu cuenta.</p>}
       </Card>
     </main>
   );

@@ -7,6 +7,7 @@
  *  k_mfa  Token de desafío MFA (5 min) entre contraseña y segundo factor.
  *  k_csrf Token CSRF de doble envío (legible por JS, SameSite=Strict).
  *  k_tri  Token del triaje anónimo (24 h), para leer el resultado y reclamarlo.
+ *  k_gsu  Correo Google verificado de una persona nueva (30 min) mientras completa su registro.
  *
  * En desarrollo sobre http://localhost, "Secure" se omite para que el
  * navegador acepte las cookies; en producción siempre va.
@@ -18,6 +19,8 @@ export const COOKIE = {
   csrf: "k_csrf",
   triage: "k_tri",
   oidc: "k_oidc",
+  /** Identidad Google verificada de quien aún no tiene cuenta (30 min), para completar el registro. */
+  googleSignup: "k_gsu",
   webauthn: "k_wa",
   /** Aviso suave de "ya respondiste" en la encuesta IDOK (no identifica a nadie). */
   idok: "k_idok",

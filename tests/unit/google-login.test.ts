@@ -31,8 +31,17 @@ describe("ingreso con Google", () => {
     const calls: { url: string; body?: string }[] = [];
     const id = await completeGoogle(cfg, { code: "c", state: u.searchParams.get("state") }, stateToken,
       fakeFetch({ sub: "1", email: "Persona@Example.com", email_verified: true, name: "Persona" }, calls));
-    expect(id).toEqual({ sub: "1", email: "persona@example.com", name: "Persona" });
+    expect(id).toEqual({ sub: "1", email: "persona@example.com", name: "Persona", perfil: "publico", plan: undefined });
     expect(calls[0]!.body).toContain("code_verifier=");
+  });
+
+  it("conserva la pestaña y el plan elegidos a través de Google", async () => {
+    const { url, stateToken } = await buildGoogleAuthorizeUrl(cfg, { perfil: "equipo", plan: "S2" });
+    const state = new URL(url).searchParams.get("state");
+    const id = await completeGoogle(cfg, { code: "c", state }, stateToken,
+      fakeFetch({ sub: "2", email: "a@b.cl", email_verified: true }));
+    expect(id.perfil).toBe("equipo");
+    expect(id.plan).toBe("S2");
   });
 
   it("rechaza state distinto y correo no verificado", async () => {

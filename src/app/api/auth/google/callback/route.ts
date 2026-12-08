@@ -3,7 +3,8 @@ import { prisma } from "@/lib/db/prisma";
 import { COOKIE, cookieOptions } from "@/lib/security/cookies";
 import { homeByRole } from "@/lib/security/rbac";
 import type { UserRole } from "@/generated/prisma/enums";
-import { completeGoogle, googleConfig, sameSiteRedirectHtml } from "@/modules/identity/infrastructure/google";
+import { completeGoogle, GOOGLE_SIGNUP_TTL, googleConfig, sameSiteRedirectHtml } from "@/modules/identity/infrastructure/google";
+import { signChallengeToken } from "@/lib/security/jwt";
 import { authService } from "@/modules/identity/application/auth-service";
 import { requestMeta, setSessionCookies } from "@/modules/identity/infrastructure/next-session";
 
@@ -21,7 +22,8 @@ const html = (to: string) =>
 /**
  * Vuelta desde Google. Si el correo verificado corresponde a una cuenta
  * activa, entrega sesión (o pide segundo factor si el rol lo exige). Si no
- * existe cuenta, envía a crearla: Google no crea cuentas por sí solo.
+ * existe cuenta y viene del público, guarda la identidad verificada y lleva a
+ * completar el registro (sin contraseña). El equipo no se autoregistra.
  */
 export async function GET(req: NextRequest) {
   const cfg = googleConfig();
@@ -40,7 +42,18 @@ export async function GET(req: NextRequest) {
     );
     const rows = await prisma.$queryRaw<LookupRow[]>`SELECT * FROM platform.auth_lookup(${id.email}::citext)`;
     const u = rows[0];
-    if (!u) return fail("google-sin-cuenta");
+    if (!u) {
+      // El equipo lo habilita administración; el público completa su registro sin contraseña.
+      if (id.perfil === "equipo") return fail("google-sin-cuenta-equipo");
+      const res = html(`/registro?google=1${id.plan ? `&plan=${encodeURIComponent(id.plan)}` : ""}`);
+      res.cookies.set(
+        COOKIE.googleSignup,
+        await signChallengeToken("google_signup", { email: id.email, name: id.name, sub: id.sub, ...(id.plan ? { plan: id.plan } : {}) }, GOOGLE_SIGNUP_TTL),
+        cookieOptions("googleSignup", GOOGLE_SIGNUP_TTL),
+      );
+      res.cookies.delete(COOKIE.oidc);
+      return res;
+    }
     if (!u.is_active || u.roles.length === 0) return fail("cuenta-inactiva");
     const r = await authService().afterPrimaryFactor(u.user_id, u.roles as UserRole[], u.display_name, u.mfa_methods, ["google"], requestMeta(req));
     if (r.kind === "session") {

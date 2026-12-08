@@ -89,7 +89,7 @@ export function LoginForm({ next, initialStep, notice, claveUnica, google = fals
           {claveUnica && (
             <a href="/api/auth/claveunica/start" className="k-btn k-btn-ghost w-full">Ingresar con ClaveÚnica</a>
           )}
-          <p className="text-sm opacity-80">Usa la misma cuenta de Google con la que te registraste. No necesitas recordar otra contraseña.</p>
+          <p className="text-sm opacity-80">Si es tu primera vez, te pediremos unos pocos datos para crear tu cuenta. No necesitas contraseña.</p>
         </div>
       )}
 
@@ -97,7 +97,7 @@ export function LoginForm({ next, initialStep, notice, claveUnica, google = fals
         <form onSubmit={onPassword} className="space-y-4" noValidate>
           <p className="text-sm opacity-80">Por la información clínica a la que accedes, después de ingresar te pediremos un código de Google Authenticator.</p>
           {google && (
-            <a href="/api/auth/google/start" className="k-btn k-btn-primary w-full">Ingresar con Google</a>
+            <a href="/api/auth/google/start?perfil=equipo" className="k-btn k-btn-primary w-full">Ingresar con Google</a>
           )}
           <details className="rounded border border-koinonos-border p-3" open={!google}>
             <summary className="cursor-pointer font-semibold">Ingresar con correo y contraseña</summary>

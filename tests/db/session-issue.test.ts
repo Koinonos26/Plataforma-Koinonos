@@ -27,6 +27,14 @@ run("emisión de sesión", () => {
       expect(r.kind).toBe("mfa_enroll");
       const s = await authService().issueSession(uid, ["ADMIN"], "Admin", ["google", "otp"], meta);
       expect(s.claims.role).toBe("ADMIN");
+
+      const p = await authService().registerWithGoogle("Nueva.Persona@Gmail.com", {
+        displayName: "Nueva Persona", phone: "+56912345678", rut: "11.111.111-1", role: "PATIENT", acceptPrivacy: true,
+      }, meta);
+      expect(p.claims.role).toBe("PATIENT");
+      expect(p.claims.amr).toEqual(["google"]);
+      const row = (await h.admin.query("SELECT password_hash FROM platform.users WHERE email = 'nueva.persona@gmail.com'")).rows[0];
+      expect(row.password_hash).toBeNull();
     } catch (e) { err = e; console.error("ERROR:", e); }
     expect(err).toBeUndefined();
   });

@@ -29,7 +29,7 @@ import { defaultRole, requiresMfa } from "@/lib/security/rbac";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "@/lib/security/totp";
 import { refreshTtlSeconds } from "@/lib/security/cookies";
 import { appendAudit } from "@/modules/audit/application/append";
-import type { LoginInput, RegisterInput } from "../domain/schemas";
+import type { GoogleRegisterInput, LoginInput, RegisterInput } from "../domain/schemas";
 
 export type AuthErrorCode =
   | "INVALID_CREDENTIALS"
@@ -95,11 +95,24 @@ export class AuthService {
   /* ------------------------------------------------------------------------ */
 
   async register(input: RegisterInput, meta: RequestMeta): Promise<SessionTokens> {
+    return this.createAccount(input, await hashPassword(input.password), ["pwd"], meta);
+  }
+
+  /** Registro con un correo ya verificado por Google: la cuenta no tiene contraseña. */
+  async registerWithGoogle(email: string, input: GoogleRegisterInput, meta: RequestMeta): Promise<SessionTokens> {
+    return this.createAccount({ ...input, email: email.toLowerCase() }, null, ["google"], meta);
+  }
+
+  private async createAccount(
+    input: Omit<RegisterInput, "password">,
+    pwHash: string | null,
+    amr: ("pwd" | "google")[],
+    meta: RequestMeta,
+  ): Promise<SessionTokens> {
     await this.limit("register", meta.ip);
     const id = randomUUID();
     const rutHash = lookupHash(input.rut, "rut");
     const rutEnc = await fieldCipher().encrypt(input.rut, `users.rut_enc:${id}`);
-    const pwHash = await hashPassword(input.password);
     try {
       await prisma.$executeRaw`SELECT platform.register_user(
         ${id}::uuid, ${input.email}::citext, ${pwHash}, ${input.displayName}, ${input.phone},
@@ -110,8 +123,8 @@ export class AuthService {
       }
       throw e;
     }
-    await this.audit(id, input.role, "REGISTER", meta);
-    return this.issueSession(id, [input.role], input.displayName, ["pwd"], meta);
+    await this.audit(id, input.role, "REGISTER", meta, { amr });
+    return this.issueSession(id, [input.role], input.displayName, amr, meta);
   }
 
   /* ------------------------------------------------------------------------ */

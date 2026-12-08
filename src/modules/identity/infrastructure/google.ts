@@ -30,9 +30,22 @@ export function googleConfig(env: NodeJS.ProcessEnv = process.env): GoogleConfig
   return { clientId, clientSecret, redirectUri: `${APP_URL.replace(/\/$/, "")}/api/auth/google/callback` };
 }
 
-const GoogleState = z.object({ state: z.string().min(16), nonce: z.string().min(16), verifier: z.string().min(43) });
+const GoogleState = z.object({
+  state: z.string().min(16),
+  nonce: z.string().min(16),
+  verifier: z.string().min(43),
+  /** Pestaña desde la que se inició: el equipo no se autoregistra. */
+  perfil: z.enum(["publico", "equipo"]).default("publico"),
+  /** Plan elegido antes de crear la cuenta, para retomarlo después. */
+  plan: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/).optional(),
+});
 
-export async function buildGoogleAuthorizeUrl(cfg: GoogleConfig): Promise<{ url: string; stateToken: string }> {
+export interface GoogleStart {
+  perfil?: "publico" | "equipo";
+  plan?: string;
+}
+
+export async function buildGoogleAuthorizeUrl(cfg: GoogleConfig, start: GoogleStart = {}): Promise<{ url: string; stateToken: string }> {
   const state = randomBytes(24).toString("base64url");
   const nonce = randomBytes(24).toString("base64url");
   const verifier = randomBytes(48).toString("base64url");
@@ -47,7 +60,11 @@ export async function buildGoogleAuthorizeUrl(cfg: GoogleConfig): Promise<{ url:
   url.searchParams.set("code_challenge", challenge);
   url.searchParams.set("code_challenge_method", "S256");
   url.searchParams.set("prompt", "select_account");
-  return { url: url.toString(), stateToken: await signChallengeToken("oidc", { state, nonce, verifier }, 10 * 60) };
+  return { url: url.toString(), stateToken: await signChallengeToken(
+    "oidc",
+    { state, nonce, verifier, perfil: start.perfil ?? "publico", ...(start.plan && /^[A-Za-z0-9_-]{1,40}$/.test(start.plan) ? { plan: start.plan } : {}) },
+    10 * 60,
+  ) };
 }
 
 const UserInfo = z.object({
@@ -61,6 +78,8 @@ export interface GoogleIdentity {
   sub: string;
   email: string;
   name: string;
+  perfil: "publico" | "equipo";
+  plan?: string;
 }
 
 /** Intercambia el código y devuelve el correo verificado de la cuenta Google. */
@@ -96,7 +115,7 @@ export async function completeGoogle(
   if (!infoRes.ok) throw new Error(`GOOGLE_USERINFO_${infoRes.status}`);
   const info = UserInfo.parse(await infoRes.json());
   if (!info.email_verified) throw new Error("GOOGLE_EMAIL_NOT_VERIFIED");
-  return { sub: info.sub, email: info.email.toLowerCase(), name: info.name ?? info.email };
+  return { sub: info.sub, email: info.email.toLowerCase(), name: info.name ?? info.email, perfil: st.perfil, plan: st.plan };
 }
 
 /**
@@ -108,3 +127,8 @@ export function sameSiteRedirectHtml(to: string): string {
   const safe = to.replace(/[^A-Za-z0-9/_\-?=&.%]/g, "");
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${safe}"><title>Ingresando…</title></head><body><p>Ingresando… Si no avanza, <a href="${safe}">haz clic aquí</a>.</p></body></html>`;
 }
+
+/** Identidad Google de una persona nueva, firmada en la cookie k_gsu. */
+export const GoogleSignup = z.object({ email: z.email(), name: z.string().max(200), sub: z.string().min(1), plan: z.string().optional() });
+export type GoogleSignup = z.infer<typeof GoogleSignup>;
+export const GOOGLE_SIGNUP_TTL = 30 * 60;

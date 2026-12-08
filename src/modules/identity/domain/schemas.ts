@@ -41,4 +41,8 @@ export const RegisterInput = z.object({
 });
 export type RegisterInput = z.infer<typeof RegisterInput>;
 
+/** Registro con Google: el correo viene verificado de Google y no hay contraseña. */
+export const GoogleRegisterInput = RegisterInput.omit({ email: true, password: true });
+export type GoogleRegisterInput = z.infer<typeof GoogleRegisterInput>;
+
 export const TotpCode = z.string().regex(/^\d{6}$/, "El código tiene 6 dígitos");
