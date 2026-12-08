@@ -108,7 +108,7 @@ export async function verifyAccessToken(token: string | undefined): Promise<Acce
 /* Tokens de desafío (pasos intermedios)                                       */
 /* -------------------------------------------------------------------------- */
 
-export const ChallengeKind = z.enum(["mfa", "mfa_enroll", "webauthn", "oidc", "google_signup"]);
+export const ChallengeKind = z.enum(["mfa", "mfa_enroll", "webauthn", "oidc", "google_signup", "view_as"]);
 export type ChallengeKind = z.infer<typeof ChallengeKind>;
 
 export async function signChallengeToken(

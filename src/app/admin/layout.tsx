@@ -4,6 +4,7 @@ import { brand } from "@/config/koinonos.config";
 import { getSession } from "@/modules/identity/infrastructure/next-session";
 import { LogoutButton } from "@/modules/patient-portal/ui/logout-button";
 import { can } from "@/lib/security/rbac";
+import { presentationEnabled } from "@/modules/identity/application/presentation";
 
 const navLink = "inline-flex min-h-11 items-center whitespace-nowrap px-3 font-semibold hover:text-koinonos-secondary";
 
@@ -32,6 +33,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             {s && can(s.role, "finance.billing") && <li><Link href="/admin/tributario" className={navLink}>Tributario</Link></li>}
             {s && can(s.role, "executive.panel") && <li><Link href="/admin/panel" className={navLink}>Panel</Link></li>}
             {s && can(s.role, "audit.read") && <li><Link href="/admin/auditoria" className={navLink}>Auditoría</Link></li>}
+            {s && presentationEnabled() && (s.role === "ADMIN" || s.role === "SUPER_ADMIN") && <li><Link href="/presentacion" className={navLink}>Modo presentación</Link></li>}
           </ul>
         </nav>
       </header>

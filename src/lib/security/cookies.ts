@@ -21,6 +21,8 @@ export const COOKIE = {
   oidc: "k_oidc",
   /** Identidad Google verificada de quien aún no tiene cuenta (30 min), para completar el registro. */
   googleSignup: "k_gsu",
+  /** Modo presentación (solo pruebas): identidad del administrador que recorre perfiles de demostración. */
+  viewAs: "k_vc",
   webauthn: "k_wa",
   /** Aviso suave de "ya respondiste" en la encuesta IDOK (no identifica a nadie). */
   idok: "k_idok",

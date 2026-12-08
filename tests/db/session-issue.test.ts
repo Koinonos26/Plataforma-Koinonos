@@ -35,6 +35,13 @@ run("emisión de sesión", () => {
       expect(p.claims.amr).toEqual(["google"]);
       const row = (await h.admin.query("SELECT password_hash FROM platform.users WHERE email = 'nueva.persona@gmail.com'")).rows[0];
       expect(row.password_hash).toBeNull();
+
+      // Modo presentación: solo cuentas de demostración conocidas.
+      await h.admin.query(`INSERT INTO platform.users (email,password_hash,display_name,phone_e164,updated_at) VALUES ('paciente1@demo.koinonos.cl',NULL,'Paciente Demo 1','+56900000000',now())`);
+      await h.admin.query(`INSERT INTO platform.user_roles (user_id, role) SELECT id,'PATIENT' FROM platform.users WHERE email='paciente1@demo.koinonos.cl'`);
+      const { findDemoUser } = await import("@/modules/identity/application/presentation");
+      expect((await findDemoUser("paciente1"))?.roles).toEqual(["PATIENT"]);
+      expect(await findDemoUser("nueva.persona")).toBeNull();
     } catch (e) { err = e; console.error("ERROR:", e); }
     expect(err).toBeUndefined();
   });

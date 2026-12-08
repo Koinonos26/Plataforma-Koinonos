@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { brand } from "@/config/koinonos.config";
+import { PresentationBar } from "@/modules/identity/ui/presentation-bar";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -24,7 +25,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   await headers();
   return (
     <html lang="es-CL">
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh"><PresentationBar />{children}</body>
     </html>
   );
 }
