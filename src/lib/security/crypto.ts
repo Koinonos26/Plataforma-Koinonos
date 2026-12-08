@@ -158,7 +158,9 @@ const DEMO_RUTS = ["11.111.111-1", "12.345.678-5", "15.432.876-2", "17.654.321-K
  * sigue siendo un sobre inválido y lanza error.
  */
 export function demoPlaceholder(envelope: Uint8Array, aad: string, env: NodeJS.ProcessEnv = process.env): string | null {
-  if (env.APP_ENV !== "staging" || envelope.length !== 1 || envelope[0] !== 0) return null;
+  if (env.APP_ENV !== "staging" || envelope.length === 0 || envelope[0] !== 0) return null;
+  // 0x00 + texto: los casos de práctica (scripts/seed-demo-casos.mjs) guardan su nombre y RUT ficticios.
+  if (envelope.length > 1) return Buffer.from(envelope.subarray(1)).toString("utf8");
   const id = aad.slice(aad.indexOf(":") + 1);
   let h = 0;
   for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;

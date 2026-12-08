@@ -307,6 +307,9 @@ describe("datos de demostración", () => {
     expect(demoPlaceholder(z, "patients.rut_enc:abc", st)).toMatch(/-/);
     expect(demoPlaceholder(z, "patients.full_name_enc:abc", { APP_ENV: "production" } as unknown as NodeJS.ProcessEnv)).toBeNull();
     expect(demoPlaceholder(new Uint8Array([1, 2]), "patients.full_name_enc:abc", st)).toBeNull();
+    const caso = new Uint8Array([0, ...Buffer.from("Martina Castillo Ríos", "utf8")]);
+    expect(demoPlaceholder(caso, "patients.full_name_enc:abc", st)).toBe("Martina Castillo Ríos");
+    expect(demoPlaceholder(caso, "patients.full_name_enc:abc", { APP_ENV: "production" } as unknown as NodeJS.ProcessEnv)).toBeNull();
   });
 });
 
