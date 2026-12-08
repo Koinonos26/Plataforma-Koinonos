@@ -16,7 +16,7 @@ const safeNext = (n: string | null | undefined) => (n && n.startsWith("/") && !n
  * Ingreso en dos pasos. Los roles clínicos, institucionales y de administración
  * siempre pasan por el segundo factor; si aún no lo tienen, lo crean aquí.
  */
-export function LoginForm({ next, initialStep, notice, claveUnica }: { next?: string; initialStep?: Step; notice?: string; claveUnica: boolean }) {
+export function LoginForm({ next, initialStep, notice, claveUnica, google = false }: { next?: string; initialStep?: Step; notice?: string; claveUnica: boolean; google?: boolean }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>(initialStep ?? "password");
   const [methods, setMethods] = useState<string[]>(["TOTP"]);
@@ -84,6 +84,9 @@ export function LoginForm({ next, initialStep, notice, claveUnica }: { next?: st
             <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           <Button type="submit" block disabled={busy}>{busy ? "Ingresando…" : "Ingresar"}</Button>
+          {google && (
+            <a href="/api/auth/google/start" className="k-btn k-btn-ghost w-full">Ingresar con Google</a>
+          )}
           {claveUnica && (
             <a href="/api/auth/claveunica/start" className="k-btn k-btn-ghost w-full">Ingresar con ClaveÚnica</a>
           )}

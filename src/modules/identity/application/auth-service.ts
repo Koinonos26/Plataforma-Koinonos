@@ -67,7 +67,7 @@ const MfaChallenge = z.object({
   uid: z.uuid(),
   roles: z.array(z.enum(UserRole)).min(1),
   name: z.string(),
-  amr: z.array(z.enum(["pwd", "claveunica"])).min(1),
+  amr: z.array(z.enum(["pwd", "claveunica", "google"])).min(1),
 });
 type MfaChallenge = z.infer<typeof MfaChallenge>;
 
@@ -140,7 +140,7 @@ export class AuthService {
     roles: UserRole[],
     name: string,
     mfaMethods: string[],
-    amr: ("pwd" | "claveunica")[],
+    amr: ("pwd" | "claveunica" | "google")[],
     meta: RequestMeta,
   ): Promise<LoginResult> {
     if (!requiresMfa(roles)) {

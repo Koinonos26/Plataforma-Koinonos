@@ -50,7 +50,7 @@ export function resetSigningKeysCache(): void {
 export const accessTtlSeconds = (): number => Number(process.env.JWT_ACCESS_TTL_SECONDS ?? 600);
 
 /** Métodos de autenticación usados (RFC 8176). */
-export const Amr = z.enum(["pwd", "otp", "hwk", "claveunica"]);
+export const Amr = z.enum(["pwd", "otp", "hwk", "claveunica", "google"]);
 export type Amr = z.infer<typeof Amr>;
 
 export const AccessClaims = z.object({

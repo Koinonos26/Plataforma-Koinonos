@@ -110,6 +110,16 @@ if (env.APP_ENV === "staging") {
       console.log("› Datos de demostración");
       run("node", ["scripts/seed-demo.mjs"], { SEED_DATABASE_URL: ownerUrl });
     }
+    // Solo pruebas: cuentas ADMIN para ingresar con Google (correos separados por coma).
+    const googleAdmins = (env.GOOGLE_STAGING_ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+$/.test(e));
+    for (const email of googleAdmins) {
+      const found = await db.query("SELECT id FROM platform.users WHERE email = $1::citext", [email]);
+      const id = found.rows[0]?.id ?? (await db.query(
+        "INSERT INTO platform.users (email, display_name, phone_e164, password_hash, updated_at) VALUES ($1, $2, '+56900000000', NULL, now()) RETURNING id",
+        [email, "Administración (Google)"])).rows[0].id;
+      await db.query("INSERT INTO platform.user_roles (user_id, role) SELECT $1, 'ADMIN' WHERE NOT EXISTS (SELECT 1 FROM platform.user_roles WHERE user_id = $1 AND role = 'ADMIN' AND revoked_at IS NULL)", [id]);
+    }
+    if (googleAdmins.length) console.log(`› Cuentas ADMIN para ingreso con Google: ${googleAdmins.length}`);
     await scheduleJobs(db, secret);
   } finally {
     await db.end();
