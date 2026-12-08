@@ -124,7 +124,10 @@ export async function startConsent(
     return rows[0]!.id;
   });
   await notifier.send(phone, code, PURPOSE);
-  return { consentId, challengeId, sentTo: maskPhone(phone), templateVersion: tpl.version };
+  // Solo en pruebas y mientras WhatsApp no esté conectado: el código se muestra
+  // en pantalla para poder completar la firma. En producción nunca se devuelve.
+  const testCode = notifier.channel === "CONSOLE" && process.env.APP_ENV === "staging" ? code : undefined;
+  return { consentId, challengeId, sentTo: maskPhone(phone), templateVersion: tpl.version, ...(testCode ? { testCode } : {}) };
 }
 
 export async function signConsent(

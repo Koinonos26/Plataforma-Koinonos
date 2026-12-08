@@ -11,7 +11,7 @@ export function ConsentSigner({ patientId, signerRole, version }: { patientId: s
   const router = useRouter();
   const [read, setRead] = useState(false);
   const [assentPhone, setAssentPhone] = useState("");
-  const [pending, setPending] = useState<{ consentId: string; challengeId: string; sentTo: string } | null>(null);
+  const [pending, setPending] = useState<{ consentId: string; challengeId: string; sentTo: string; testCode?: string } | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -21,7 +21,7 @@ export function ConsentSigner({ patientId, signerRole, version }: { patientId: s
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ consentId: string; challengeId: string; sentTo: string }>("/api/consent/start", {
+      const r = await api<{ consentId: string; challengeId: string; sentTo: string; testCode?: string }>("/api/consent/start", {
         body: { patientId, signerRole, ...(signerRole === "MINOR_ASSENT" && assentPhone ? { assentPhone } : {}) },
       });
       setPending(r);
@@ -69,7 +69,11 @@ export function ConsentSigner({ patientId, signerRole, version }: { patientId: s
         </>
       ) : (
         <form onSubmit={sign} className="space-y-4" noValidate>
-          <p>Enviamos un código de 6 dígitos a <strong>{pending.sentTo}</strong>. Vence en 5 minutos.</p>
+          {pending.testCode ? (
+            <Alert tone="warning">Entorno de pruebas: WhatsApp aún no está conectado, así que el código no llega al celular. Tu código es <strong className="font-mono text-lg">{pending.testCode}</strong>. Vence en 5 minutos.</Alert>
+          ) : (
+            <p>Enviamos un código de 6 dígitos a <strong>{pending.sentTo}</strong>. Vence en 5 minutos.</p>
+          )}
           <Field id={`otp-${signerRole}`} label="Código">
             <Input id={`otp-${signerRole}`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
           </Field>
