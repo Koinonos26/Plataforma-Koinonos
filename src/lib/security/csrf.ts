@@ -66,6 +66,12 @@ function safeOrigin(url: string): string | null {
 export function allowedOrigins(env: NodeJS.ProcessEnv = process.env): string[] {
   const list = new Set<string>();
   if (env.APP_URL) list.add(new URL(env.APP_URL).origin);
+  // Entorno de pruebas en Vercel: también la dirección propia de cada publicación.
+  if (env.APP_ENV === "staging") {
+    for (const host of [env.VERCEL_URL, env.VERCEL_BRANCH_URL, env.VERCEL_PROJECT_PRODUCTION_URL]) {
+      if (host) list.add(`https://${host}`);
+    }
+  }
   if (env.NODE_ENV !== "production") {
     list.add("http://localhost:3000");
     list.add("http://127.0.0.1:3000");

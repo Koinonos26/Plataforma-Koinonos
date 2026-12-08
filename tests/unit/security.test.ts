@@ -271,3 +271,12 @@ describe("Archivos subidos", () => {
     expect(await validateUpload(pdf, "x.pdf", { ...opts, scanner: clean })).toEqual({ ok: true, type: "pdf", mime: "application/pdf", size: 8 });
   });
 });
+
+describe("orígenes permitidos en pruebas", () => {
+  it("staging acepta la URL de cada publicación de Vercel; producción no", async () => {
+    const { allowedOrigins } = await import("@/lib/security/csrf");
+    const env = { NODE_ENV: "production", APP_URL: "https://k.vercel.app", VERCEL_URL: "k-abc-team.vercel.app" } as unknown as NodeJS.ProcessEnv;
+    expect(allowedOrigins({ ...env, APP_ENV: "staging" })).toContain("https://k-abc-team.vercel.app");
+    expect(allowedOrigins({ ...env, APP_ENV: "production" })).toEqual(["https://k.vercel.app"]);
+  });
+});
