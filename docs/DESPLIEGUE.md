@@ -122,3 +122,10 @@ Todos son `POST /api/jobs/<nombre>` con `Authorization: Bearer $JOBS_SECRET`. La
 ## 8. Datos clínicos reales
 
 Antes de cargar datos de pacientes reales hay que confirmar con asesoría legal dónde quedan alojados (Ley 21.719 y Ley 20.584), firmar el acuerdo de tratamiento de datos con el proveedor de la base y activar el KMS administrado. El entorno de pruebas no debe recibir datos reales.
+
+## Ingreso con Google (pruebas)
+
+1. Google Cloud → APIs y servicios → Pantalla de consentimiento de OAuth (público externo, modo prueba con usuarios de prueba).
+2. Clientes → Aplicación web → URI de redireccionamiento autorizado: `https://koinonos-plataforma.vercel.app/api/auth/google/callback`.
+3. Vercel: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (secreto) y, solo en pruebas, `GOOGLE_STAGING_ADMIN_EMAILS` (el build crea esas cuentas como ADMIN).
+4. Volver a publicar. El rol ADMIN pide segundo factor (app autenticadora) la primera vez.
