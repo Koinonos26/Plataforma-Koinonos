@@ -1,0 +1,87 @@
+import type { Metadata } from "next";
+import { Alert } from "@/shared/ui/alert";
+import { portalContext } from "@/modules/patient-portal/ui/portal-context";
+import { PatientSwitcher } from "@/modules/patient-portal/ui/patient-switcher";
+import { DosCaminos } from "@/modules/patient-portal/ui/dos-caminos";
+import { quoteForPatient } from "@/modules/patient-portal/application/patient-service";
+import { formatClp } from "@/modules/patient-portal/domain/quote";
+import { withRlsContext } from "@/lib/db/rls";
+import { d0Policy, plans, type PlanCode } from "@/config/koinonos.config";
+import { enabledGateways } from "@/modules/payments/application/payment-service";
+import { gatewaysForPlan } from "@/modules/payments/domain/payments";
+import { CheckoutForm } from "@/modules/payments/ui/payment-launcher";
+
+export const metadata: Metadata = { title: "Planes" };
+
+const ALL: PlanCode[] = ["D0", "FONASA", "D1", "D2", "S1", "S2", "S3", "S4", "S5", "S6"];
+
+/**
+ * "Dos Caminos" dentro del portal: usa el último triaje del paciente (bloqueos
+ * y recomendaciones) y aplica el abono D0 si está dentro de los 14 días.
+ */
+export default async function PlanesPage({ searchParams }: { searchParams: Promise<{ p?: string; plan?: string }> }) {
+  const sp = await searchParams;
+  const { ctx, patients, patient } = await portalContext(sp.p);
+  if (!patient) return <Alert tone="info">Primero completa la ficha en <a className="underline" href="/portal">Mi camino</a>.</Alert>;
+
+  const triage = await withRlsContext(ctx, (tx) =>
+    tx.triageSession.findFirst({
+      where: { patientId: patient.id },
+      orderBy: { completedAt: "desc" },
+      select: { recommendedPlans: true, blockedPlans: true, checkoutBlocked: true },
+    }),
+  );
+  const blocked = new Set(triage?.blockedPlans ?? []);
+  const quotes = await quoteForPatient(ctx, patient.id, ALL.filter((c) => !blocked.has(c)));
+  const byCode = Object.fromEntries(quotes.map((q) => [q.plan, q])) as Partial<Record<PlanCode, (typeof quotes)[number]>>;
+  const d0 = quotes.find((q) => q.d0.reason === "OK");
+  const highlighted = patient.insurance === "FONASA" ? "fonasa" : patient.insurance === "ISAPRE" ? "isapre" : "both";
+  const recommended = ((triage?.recommendedPlans ?? []) as PlanCode[]).filter((c) => c in plans);
+  if (sp.plan && sp.plan in plans && !recommended.includes(sp.plan as PlanCode)) recommended.unshift(sp.plan as PlanCode);
+
+  const active = await withRlsContext(ctx, (tx) =>
+    tx.carePlan.findMany({ where: { patientId: patient.id, status: "ACTIVE" }, select: { planCode: true } }),
+  );
+  const activeCodes = new Set(active.map((a) => a.planCode));
+  const gatewaysByPlan = Object.fromEntries(
+    await Promise.all(ALL.map(async (c) => [c, await enabledGateways(gatewaysForPlan(c))] as const)),
+  ) as Record<PlanCode, Awaited<ReturnType<typeof enabledGateways>>>;
+  const actionFor = (c: PlanCode) => {
+    if (activeCodes.has(c)) return <p className="text-sm font-semibold">Plan activo. Revisa tus <a className="underline" href={`/portal/pagos?p=${patient.id}`}>pagos</a>.</p>;
+    const def = plans[c];
+    const alt = "alternative" in def && def.alternative ? def.alternative.label : undefined;
+    return <CheckoutForm patientId={patient.id} plan={c} gateways={gatewaysByPlan[c]} alternativeLabel={alt} />;
+  };
+
+  if (triage?.checkoutBlocked) {
+    return (
+      <Alert tone="danger" title="Primero, tu seguridad">
+        Tu triaje indicó que necesitas atención inmediata, por eso no mostramos planes en línea. Llama al <a className="underline" href="tel:*4141">*4141</a> o a Salud Responde <a className="underline" href="tel:6003607777">600 360 7777</a>. Nuestro equipo te contactará.
+      </Alert>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <PatientSwitcher patients={patients} current={patient.id} base="/portal/planes" />
+      <h1 className="font-display text-3xl font-bold">Dos caminos para empezar</h1>
+      {d0?.d0.expiresAt && (
+        <Alert tone="success" title="Tienes un abono D0 disponible">
+          Los {formatClp(d0Policy.creditAmountClp)} de tu sesión exploratoria se descuentan de cualquier plan que contrates hasta el{" "}
+          {d0.d0.expiresAt.toLocaleDateString("es-CL", { timeZone: "America/Santiago", day: "numeric", month: "long" })}.
+        </Alert>
+      )}
+      {!triage && <Alert tone="info">Si haces el <a className="underline" href="/triaje">triaje</a>, te diremos qué plan se ajusta mejor a ti.</Alert>}
+      <DosCaminos
+        d0={blocked.has("D0") ? null : "D0"}
+        fonasa={blocked.has("FONASA") ? [] : ["FONASA"]}
+        isapre={ALL.filter((c) => c !== "D0" && c !== "FONASA" && !blocked.has(c))}
+        highlighted={highlighted}
+        recommended={recommended}
+        quotes={byCode}
+        actionFor={actionFor}
+      />
+      <p className="text-sm text-koinonos-primary/70">Pagas en línea con Webpay, Bci Pagos, Khipu o, en los planes en cuotas, con cobro automático a tu tarjeta (Oneclick). Los precios incluyen las boletas exentas reembolsables.</p>
+    </div>
+  );
+}

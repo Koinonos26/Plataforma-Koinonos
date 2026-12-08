@@ -1,0 +1,105 @@
+#!/usr/bin/env node
+/**
+ * Comando de compilación en Vercel ("node scripts/vercel-build.mjs").
+ *
+ * Con APP_ENV=staging y KOINONOS_STAGING_SECRET:
+ *   1. aplica las migraciones con el usuario dueño (POSTGRES_URL_NON_POOLING,
+ *      que deja la integración Supabase–Vercel, o MIGRATION_DATABASE_URL);
+ *   2. crea o actualiza los usuarios koinonos_web, koinonos_cron y koinonos_qr
+ *      con claves derivadas del secreto (nadie las copia a mano);
+ *   3. si la base no tiene usuarios y SEED_DEMO_PASSWORD está definida, carga
+ *      los datos de demostración.
+ * Siempre: prisma generate y next build. En producción las migraciones se
+ * corren aparte, con aprobación (docs/DESPLIEGUE.md).
+ */
+import { execFileSync } from "node:child_process";
+import { createHmac } from "node:crypto";
+import pg from "pg";
+import { DB_ROLES, dbPassword, minSecretOk } from "./staging-secrets.mjs";
+
+const env = process.env;
+
+/**
+ * Procesos programados del entorno de pruebas con pg_cron + pg_net de Supabase
+ * (el plan gratuito de Vercel solo permite tareas diarias). Horas en UTC:
+ * equivalen a la hora de Chile en verano (UTC−3); en invierno corren una hora antes.
+ */
+const JOBS = [
+  ["outbox", "* * * * *"], ["dte-dispatch", "*/5 * * * *"],
+  ["reminders", "*/15 * * * *"], ["crisis-sla", "*/15 * * * *"], ["settlement-cycle", "*/15 * * * *"],
+  ["rom", "0 * * * *"], ["late-cancel", "5 * * * *"], ["release-held", "10 * * * *"], ["craft-settle", "15 * * * *"],
+  ["pat-charge", "20 * * * *"], ["protocols-overdue", "25 * * * *"],
+  ["f29-draft", "0 10 * * *"], ["caf-alert", "0 11 * * *"], ["rx-expiry", "0 12 * * *"], ["inactivity", "0 13 * * *"],
+  ["referrals-expire", "30 9 * * *"], ["sep-folders", "0 9 1 * *"],
+];
+
+async function scheduleJobs(db, secret) {
+  const host = env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (!host) { console.log("  (sin dominio de producción en Vercel: no se programan procesos)"); return; }
+  try {
+    await db.query("CREATE EXTENSION IF NOT EXISTS pg_cron");
+    await db.query("CREATE EXTENSION IF NOT EXISTS pg_net");
+  } catch (e) {
+    console.log(`  (pg_cron o pg_net no disponibles: ${e.message}; programe los procesos a mano, ver docs/DESPLIEGUE.md)`);
+    return;
+  }
+  const token = createHmac("sha256", secret).update("koinonos-staging:jobs").digest("hex");
+  for (const [name, cron] of JOBS) {
+    const sql = `SELECT net.http_post(url := 'https://${host}/api/jobs/${name}', ` +
+      `headers := jsonb_build_object('Authorization', 'Bearer ${token}', 'Content-Type', 'application/json'), ` +
+      `body := '{}'::jsonb, timeout_milliseconds := 60000)`;
+    await db.query("SELECT cron.schedule($1, $2, $3)", [`koinonos-${name}`, cron, sql]);
+  }
+  console.log(`  ${JOBS.length} procesos programados en pg_cron`);
+}
+const run = (cmd, args, extra = {}) => execFileSync(cmd, args, { stdio: "inherit", env: { ...env, ...extra } });
+
+function libpqCompat(url) {
+  const u = new URL(url);
+  // Supabase exige SSL; se respeta un sslmode explícito (p. ej. pruebas locales).
+  if (!u.searchParams.has("sslmode")) u.searchParams.set("sslmode", "require");
+  u.searchParams.set("uselibpqcompat", "true");
+  return u.toString();
+}
+
+if (env.APP_ENV === "staging") {
+  const secret = env.KOINONOS_STAGING_SECRET;
+  const owner = env.MIGRATION_DATABASE_URL ?? env.POSTGRES_URL_NON_POOLING;
+  if (!minSecretOk(secret)) throw new Error("KOINONOS_STAGING_SECRET debe tener al menos 32 caracteres.");
+  if (!owner) throw new Error("Falta la conexión del dueño: conecte Supabase al proyecto o defina MIGRATION_DATABASE_URL.");
+  const ownerUrl = libpqCompat(owner);
+
+  console.log("› Migraciones");
+  run("npx", ["prisma", "migrate", "deploy"], { MIGRATION_DATABASE_URL: ownerUrl });
+
+  console.log("› Usuarios de la base");
+  const db = new pg.Client({ connectionString: ownerUrl });
+  await db.connect();
+  try {
+    const groups = { [DB_ROLES.web]: "koinonos_app", [DB_ROLES.cron]: "koinonos_jobs", [DB_ROLES.qr]: "koinonos_survey" };
+    for (const [role, group] of Object.entries(groups)) {
+      const pw = dbPassword(secret, role).replace(/'/g, "''");
+      const exists = (await db.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [role])).rowCount > 0;
+      await db.query(exists
+        ? `ALTER ROLE ${role} LOGIN PASSWORD '${pw}'`
+        : `CREATE ROLE ${role} LOGIN NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD '${pw}'`);
+      await db.query(`GRANT ${group} TO ${role}`);
+    }
+    const check = await db.query(
+      "SELECT rolname, rolbypassrls FROM pg_roles WHERE rolname = ANY($1) AND (rolbypassrls OR rolsuper)", [Object.values(DB_ROLES)]);
+    if (check.rowCount > 0) throw new Error("Un usuario de la aplicación puede saltarse RLS: se detiene la compilación.");
+    const users = (await db.query("SELECT count(*)::int AS n FROM platform.users")).rows[0].n;
+    if (users === 0 && env.SEED_DEMO_PASSWORD) {
+      console.log("› Datos de demostración");
+      run("node", ["scripts/seed-demo.mjs"], { SEED_DATABASE_URL: ownerUrl });
+    }
+    await scheduleJobs(db, secret);
+  } finally {
+    await db.end();
+  }
+}
+
+if (env.KOINONOS_SKIP_NEXT_BUILD === "1") process.exit(0); // solo para probar este script
+console.log("› Compilación");
+run("npx", ["prisma", "generate"], { MIGRATION_DATABASE_URL: env.MIGRATION_DATABASE_URL ?? "postgresql://x@localhost/x" });
+run("npx", ["next", "build"]);

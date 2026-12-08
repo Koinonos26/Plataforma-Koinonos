@@ -1,0 +1,2060 @@
+// =============================================================================
+// KOINONOS — Esquema de datos (Prisma 7 + PostgreSQL 16)
+// =============================================================================
+//
+// Seis esquemas físicos de PostgreSQL:
+//
+//   platform       Identidad, roles, MFA, organizaciones cliente y feature flags.
+//   clinical_core  Ficha clínica única (DS 41), triaje, consentimientos, ROM,
+//                  agenda, ring-fencing y SMA. Datos sensibles cifrados.
+//   education      Módulo MTSS para colegios. Solo datos agregados y casos de
+//                  protocolo; nunca notas clínicas.
+//   org_anonymous  IDOK-42 y bolsas PAE pastorales. AISLADO: ninguna FK entra
+//                  ni sale de este esquema. Sin user_id, RUT, email ni IP.
+//   billing        Pagos, DTE SII, folios CAF, liquidaciones a especialistas.
+//   audit_core     Bitácora WORM con cadena SHA-256.
+//
+// Reglas que este archivo NO puede expresar y viven en
+// prisma/migrations/20261207000100_security/migration.sql:
+//   - Row Level Security (RLS) por rol y por relación de cuidado.
+//   - Inmutabilidad de evoluciones firmadas (solo adendas).
+//   - Append-only + cadena de hash en audit_core.audit_logs.
+//   - Reserva de cupos ring-fencing con SELECT ... FOR UPDATE.
+//   - Supresión k-anonimato (n >= 5) en vistas de reporte IDOK-42.
+//   - Bloqueo de la sesión 1 sin consentimiento firmado.
+//
+// Convenciones: tablas y columnas en snake_case (@@map / @map); ids UUID v4
+// generados por PostgreSQL; montos en CLP como Int (BigInt en agregados);
+// campos *_enc son bytea cifrados AES-256-GCM en la capa de aplicación;
+// campos *_hash son HMAC-SHA256 con pepper (búsqueda sin descifrar).
+// =============================================================================
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["platform", "clinical_core", "education", "org_anonymous", "billing", "audit_core"]
+}
+
+// =============================================================================
+// ENUMS
+// =============================================================================
+
+enum UserRole {
+  PATIENT
+  GUARDIAN
+  PSYCHOLOGIST
+  PSYCHIATRIST
+  PSYCHIATRIST_IJ
+  MEV_PHYSICIAN
+  MEDICAL_DIRECTOR
+  SCHOOL_COORD
+  ORG_CLIENT_ADMIN
+  FINANCE
+  ADMIN
+  SUPER_ADMIN
+  AUDITOR
+
+  @@schema("platform")
+}
+
+enum MfaMethod {
+  TOTP
+  PASSKEY
+
+  @@schema("platform")
+}
+
+enum OrganizationKind {
+  CONVENIO_UNION_CHILENA
+  SCHOOL
+  CHURCH_FIELD
+  COMPANY
+  UNIVERSITY
+  CLINIC
+  WEBINAR
+
+  @@schema("platform")
+}
+
+enum HealthInsurance {
+  FONASA
+  ISAPRE
+  NONE
+  OTHER
+
+  @@schema("clinical_core")
+}
+
+enum ConsultantType {
+  MINOR_UNDER_18
+  ADULT
+  COUPLE_FAMILY
+
+  @@schema("clinical_core")
+}
+
+enum TriageOutcome {
+  VITAL_BLOCK
+  VIF_PROTECTED_ROUTE
+  ADDICTION_S6
+  PSYCHOMETRY_S5
+  STANDARD
+
+  @@schema("clinical_core")
+}
+
+enum WellbeingLight {
+  GREEN
+  YELLOW
+  ORANGE
+  RED
+
+  @@schema("clinical_core")
+}
+
+enum SafetyIncidentKind {
+  SUICIDE_RISK_ACTIVE_PLAN
+  ACUTE_PSYCHOSIS
+  SEVERE_WITHDRAWAL
+  VIF_ACTIVE
+  CHILD_PROTECTION_ART175
+  ROM_ITEM9_POSITIVE
+
+  @@schema("clinical_core")
+}
+
+enum ConsentStatus {
+  PENDING_OTP
+  SIGNED
+  REVOKED
+  EXPIRED
+
+  @@schema("clinical_core")
+}
+
+enum ConsentSignerRole {
+  PATIENT
+  LEGAL_REPRESENTATIVE
+  MINOR_ASSENT
+
+  @@schema("clinical_core")
+}
+
+enum CarePlanStatus {
+  PENDING_PAYMENT
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  SUSPENDED
+
+  @@schema("clinical_core")
+}
+
+enum FundingSource {
+  PRIVATE
+  CONVENIO
+  PAE_BAG
+  INSTITUTIONAL_BAG
+  SCHOOL_FAST_TRACK
+
+  @@schema("clinical_core")
+}
+
+enum ServiceKind {
+  EXPLORATORY
+  PSYCHOTHERAPY
+  PSYCHIATRY
+  PSYCHIATRY_IJ
+  MEV_INDIVIDUAL
+  MEV_GROUP_SMA
+  PSYCHOMETRY
+  COUPLE_THERAPY
+  TRIPARTITE_RTW
+
+  @@schema("clinical_core")
+}
+
+enum Modality {
+  ONLINE
+  FLEX_BOX_SANTIAGO
+  SMA_GROUP
+  ON_SITE
+
+  @@schema("clinical_core")
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  NO_SHOW
+  CANCELLED_BY_PATIENT
+  CANCELLED_LATE
+  CANCELLED_BY_PROVIDER
+
+  @@schema("clinical_core")
+}
+
+enum NoteStatus {
+  DRAFT
+  SIGNED
+
+  @@schema("clinical_core")
+}
+
+enum NoteFormat {
+  SOAP
+  STRUCTURED
+  PSYCHOMETRIC_REPORT
+  SMA_INDIVIDUAL
+
+  @@schema("clinical_core")
+}
+
+enum DiagnosisSystem {
+  ICD10
+  DSM5TR
+
+  @@schema("clinical_core")
+}
+
+enum RomInstrument {
+  PHQ9
+  GAD7
+  BAT12
+  PHQ4
+
+  @@schema("clinical_core")
+}
+
+enum RomStatus {
+  SCHEDULED
+  SENT
+  COMPLETED
+  EXPIRED
+
+  @@schema("clinical_core")
+}
+
+enum AlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+
+  @@schema("clinical_core")
+}
+
+enum PrescriptionKind {
+  SIMPLE
+  RETAINED
+  CHEQUE
+
+  @@schema("clinical_core")
+}
+
+enum RingFencePartition {
+  SCHOOL_T3
+  INTERNAL_REF
+  FOLLOWUP
+  OVERFLOW
+
+  @@schema("clinical_core")
+}
+
+enum ArcopKind {
+  ACCESS
+  RECTIFICATION
+  CANCELLATION
+  OPPOSITION
+  PORTABILITY
+
+  @@schema("clinical_core")
+}
+
+enum ArcopStatus {
+  RECEIVED
+  IN_REVIEW
+  FULFILLED
+  PARTIALLY_FULFILLED
+  REJECTED_LEGAL_RETENTION
+
+  @@schema("clinical_core")
+}
+
+enum SchoolSegment {
+  SMALL
+  STANDARD
+
+  @@schema("education")
+}
+
+enum SchoolProtocol {
+  DEC_TEA
+  SUICIDAL_BEHAVIOR
+  DIGITAL_VIOLENCE
+  ALCOHOL_DRUGS
+
+  @@schema("education")
+}
+
+enum ProtocolCaseStatus {
+  OPENED
+  IN_PROGRESS
+  CLOSED
+  OVERDUE
+
+  @@schema("education")
+}
+
+enum IdokBlock {
+  BAT12
+  AWS12
+  HOL8
+  RUMOR_KARIN
+  PASTORAL
+
+  @@schema("org_anonymous")
+}
+
+enum IdokRespondentType {
+  COLLABORATOR
+  LEADER
+  PASTOR
+  PASTOR_SPOUSE
+
+  @@schema("org_anonymous")
+}
+
+enum PaymentGateway {
+  WEBPAY_PLUS
+  ONECLICK
+  KHIPU
+  BANK_TRANSFER
+  /// Bci Pagos: tarjetas sobre Mastercard Gateway (Hosted Checkout).
+  BCI_PAGOS
+
+  @@schema("billing")
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  PAID
+  FAILED
+  REFUNDED
+  REVERSED
+
+  @@schema("billing")
+}
+
+enum DteIssuer {
+  SPA
+  FOUNDATION
+
+  @@schema("billing")
+}
+
+enum DteStatus {
+  QUEUED
+  CONTINGENCY
+  SENT
+  ACCEPTED
+  ACCEPTED_WITH_REPAIRS
+  REJECTED
+
+  @@schema("billing")
+}
+
+enum MeritLevel {
+  BASE
+  SENIOR
+  LEADER
+
+  @@schema("billing")
+}
+
+enum TaxRegime {
+  BHE
+  PROFESSIONAL_SOCIETY
+
+  @@schema("billing")
+}
+
+enum AuditModule {
+  CLINICAL
+  TRIAGE
+  RING_FENCING
+  ROM
+  EDUCATION
+  IDOK_DO
+  BILLING_SII
+  SECURITY_ACCESS
+
+  @@schema("audit_core")
+}
+
+// =============================================================================
+// PLATFORM — identidad y configuración
+// =============================================================================
+
+/// Cuenta de acceso. No contiene datos clínicos. El RUT se guarda cifrado
+/// y con hash para búsqueda; el email en texto (necesario para notificar).
+model User {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email            String    @unique @db.Citext
+  phoneE164        String?   @map("phone_e164")
+  rutEnc           Bytes?    @map("rut_enc")
+  rutHash          String?   @unique @map("rut_hash") @db.Char(64)
+  displayName      String    @map("display_name")
+  passwordHash     String?   @map("password_hash")
+  isActive         Boolean   @default(true) @map("is_active")
+  claveUnicaSub    String?   @unique @map("clave_unica_sub")
+  identityVerified Boolean   @default(false) @map("identity_verified")
+  lastLoginAt      DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  roles         UserRoleAssignment[]
+  mfaFactors    MfaFactor[]
+  refreshTokens RefreshToken[]
+  patient       Patient?
+  practitioner  Practitioner?
+
+  @@map("users")
+  @@schema("platform")
+}
+
+/// Un usuario puede tener varios roles, opcionalmente acotados a una organización
+/// (ej. SCHOOL_COORD del colegio X).
+model UserRoleAssignment {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String        @map("user_id") @db.Uuid
+  role           UserRole
+  organizationId String?       @map("organization_id") @db.Uuid
+  grantedBy      String?       @map("granted_by") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  revokedAt      DateTime?     @map("revoked_at") @db.Timestamptz(6)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+
+  @@unique([userId, role, organizationId])
+  @@map("user_roles")
+  @@schema("platform")
+}
+
+model MfaFactor {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  method       MfaMethod
+  /// Secreto TOTP o llave pública WebAuthn, cifrado.
+  secretEnc    Bytes     @map("secret_enc")
+  credentialId String?   @unique @map("credential_id")
+  signCount    Int       @default(0) @map("sign_count")
+  label        String?
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(6)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("mfa_factors")
+  @@schema("platform")
+}
+
+/// Refresh tokens rotativos. Se guarda solo el hash; `familyId` permite
+/// revocar toda la familia si se detecta reutilización.
+model RefreshToken {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  familyId   String    @map("family_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash") @db.Char(64)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  rotatedAt  DateTime? @map("rotated_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  userAgent  String?   @map("user_agent")
+  /// Métodos de autenticación (pwd, otp, hwk, claveunica) y rol activo de la sesión.
+  amr        String[]  @default(["pwd"])
+  activeRole String?   @map("active_role")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@map("refresh_tokens")
+  @@schema("platform")
+}
+
+/// Cliente institucional: convenio, colegio, Campo eclesiástico, empresa,
+/// universidad o clínica. Los colegios tienen detalle en education.schools.
+model Organization {
+  id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind       OrganizationKind
+  name       String
+  rut        String?          @unique
+  /// Slug para enlaces de convenio: /c/{accessSlug}
+  accessSlug String?          @unique @map("access_slug")
+  isActive   Boolean          @default(true) @map("is_active")
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  roleAssignments UserRoleAssignment[]
+  school          School?
+
+  @@map("organizations")
+  @@schema("platform")
+}
+
+/// Sobrescribe featureFlagDefaults de src/config/koinonos.config.ts.
+model SystemFeatureFlag {
+  key         String   @id
+  enabled     Boolean
+  description String?
+  updatedBy   String?  @map("updated_by") @db.Uuid
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("system_feature_flags")
+  @@schema("platform")
+}
+
+/// Parámetros comerciales editables sin desplegar (tarifas, porcentajes, cupos).
+/// `value` es JSON validado con Zod contra el tipo del config.
+model SystemParameter {
+  key       String   @id
+  value     Json
+  updatedBy String?  @map("updated_by") @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("system_parameters")
+  @@schema("platform")
+}
+
+/// Códigos OTP (consentimiento, login sin contraseña). Solo hash.
+/// Límite de intentos por ventana fija. Solo se usa vía platform.rate_limit_hit().
+model RateLimit {
+  bucket      String   @id
+  windowStart DateTime @map("window_start") @db.Timestamptz(6)
+  hits        Int
+
+  @@map("rate_limits")
+  @@schema("platform")
+}
+
+model OtpChallenge {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  purpose    String
+  subjectRef String    @map("subject_ref") @db.Uuid
+  codeHash   String    @map("code_hash") @db.Char(64)
+  channel    String
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([subjectRef, purpose])
+  @@map("otp_challenges")
+  @@schema("platform")
+}
+
+// =============================================================================
+// CLINICAL_CORE — Ficha clínica única (DS 41 MINSAL / Ley 20.584)
+// =============================================================================
+
+/// Paciente. Identificadores sensibles cifrados. `lastClinicalEntryAt`
+/// define el inicio del plazo de conservación de 15 años.
+model Patient {
+  id                  String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId              String?         @unique @map("user_id") @db.Uuid
+  rutEnc              Bytes           @map("rut_enc")
+  rutHash             String          @unique @map("rut_hash") @db.Char(64)
+  fullNameEnc         Bytes           @map("full_name_enc")
+  birthDate           DateTime        @map("birth_date") @db.Date
+  sexAtBirth          String?         @map("sex_at_birth")
+  insurance           HealthInsurance
+  isapreName          String?         @map("isapre_name")
+  region              String?
+  commune             String?
+  isRural             Boolean         @default(false) @map("is_rural")
+  convenioOrgId       String?         @map("convenio_org_id") @db.Uuid
+  lastClinicalEntryAt DateTime?       @map("last_clinical_entry_at") @db.Timestamptz(6)
+  retentionUntil      DateTime?       @map("retention_until") @db.Date
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user              User?                 @relation(fields: [userId], references: [id])
+  representatives   LegalRepresentative[]
+  triageSessions    TriageSession[]
+  consents          Consent[]
+  carePlans         CarePlan[]
+  careTeam          CareTeamMember[]
+  appointments      Appointment[]
+  notes             ClinicalNote[]
+  diagnoses         Diagnosis[]
+  romAssessments    RomAssessment[]
+  alerts            EarlyWarningAlert[]
+  prescriptions     Prescription[]
+  certificates      Certificate[]
+  psychometricTests PsychometricTest[]
+  habitLogs         HabitLog[]
+  arcopRequests     ArcopRequest[]
+  safetyIncidents   SafetyIncident[]
+  ringFenceBookings RingFenceBooking[]
+  smaParticipations SmaParticipant[]
+
+  @@map("patients")
+  @@schema("clinical_core")
+}
+
+/// Representante legal de NNA. Firma el consentimiento; el menor da asentimiento.
+model LegalRepresentative {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId    String   @map("patient_id") @db.Uuid
+  userId       String?  @map("user_id") @db.Uuid
+  rutEnc       Bytes    @map("rut_enc")
+  rutHash      String   @map("rut_hash") @db.Char(64)
+  fullNameEnc  Bytes    @map("full_name_enc")
+  relationship String
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  patient      Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@unique([patientId, rutHash])
+  @@map("legal_representatives")
+  @@schema("clinical_core")
+}
+
+/// Profesional de salud. RNPI validado (Superintendencia de Salud) es
+/// requisito para emitir recetas y certificados.
+model Practitioner {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String    @unique @map("user_id") @db.Uuid
+  rnpiNumber     String?   @unique @map("rnpi_number")
+  rnpiVerifiedAt DateTime? @map("rnpi_verified_at") @db.Timestamptz(6)
+  profession     String
+  specialties    String[]
+  canPrescribe   Boolean   @default(false) @map("can_prescribe")
+  acceptsMinors  Boolean   @default(false) @map("accepts_minors")
+  isActive       Boolean   @default(true) @map("is_active")
+  joinedAt       DateTime  @default(now()) @map("joined_at") @db.Timestamptz(6)
+
+  user          User                @relation(fields: [userId], references: [id])
+  careTeams     CareTeamMember[]
+  availability  AvailabilityBlock[]
+  appointments  Appointment[]
+  notes         ClinicalNote[]      @relation("NoteAuthor")
+  addenda       ClinicalAddendum[]
+  prescriptions Prescription[]
+  certificates  Certificate[]
+  smaSessions   SmaSession[]
+
+  @@map("practitioners")
+  @@schema("clinical_core")
+}
+
+/// Relación de cuidado activa. Es la base de RLS: un clínico solo ve
+/// fichas de pacientes donde figura aquí con `endedAt` nulo.
+model CareTeamMember {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId      String       @map("patient_id") @db.Uuid
+  practitionerId String       @map("practitioner_id") @db.Uuid
+  isLead         Boolean      @default(false) @map("is_lead")
+  startedAt      DateTime     @default(now()) @map("started_at") @db.Timestamptz(6)
+  endedAt        DateTime?    @map("ended_at") @db.Timestamptz(6)
+  patient        Patient      @relation(fields: [patientId], references: [id])
+  practitioner   Practitioner @relation(fields: [practitionerId], references: [id])
+
+  @@unique([patientId, practitionerId])
+  @@map("care_team_members")
+  @@schema("clinical_core")
+}
+
+/// Ejecución del triaje de 12 ítems. Las respuestas se guardan cifradas;
+/// el resultado determinista y la versión del motor quedan en claro para auditoría.
+model TriageSession {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId          String?          @map("patient_id") @db.Uuid
+  anonymousToken     String?          @unique @map("anonymous_token")
+  consultantType     ConsultantType   @map("consultant_type")
+  schoolReferralCode String?          @map("school_referral_code")
+  entryChannel       String           @map("entry_channel")
+  answersEnc         Bytes            @map("answers_enc")
+  phq4Score          Int?             @map("phq4_score") @db.SmallInt
+  outcome            TriageOutcome
+  light              WellbeingLight
+  recommendedPlans   String[]         @map("recommended_plans")
+  blockedPlans       String[]         @map("blocked_plans")
+  checkoutBlocked    Boolean          @default(false) @map("checkout_blocked")
+  engineVersion      String           @map("engine_version")
+  completedAt        DateTime         @default(now()) @map("completed_at") @db.Timestamptz(6)
+  patient            Patient?         @relation(fields: [patientId], references: [id])
+  incidents          SafetyIncident[]
+
+  @@index([outcome, completedAt])
+  @@map("triage_sessions")
+  @@schema("clinical_core")
+}
+
+/// Incidente de seguridad (urgencia vital, VIF, Art. 175 CPP, ítem 9 ROM).
+model SafetyIncident {
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind                 SafetyIncidentKind
+  patientId            String?            @map("patient_id") @db.Uuid
+  triageSessionId      String?            @map("triage_session_id") @db.Uuid
+  involvesMinor        Boolean            @default(false) @map("involves_minor")
+  emergencyLineShown   Boolean            @default(false) @map("emergency_line_shown")
+  emergencyLineClicked String?            @map("emergency_line_clicked")
+  status               AlertStatus        @default(OPEN)
+  handledBy            String?            @map("handled_by") @db.Uuid
+  notesEnc             Bytes?             @map("notes_enc")
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  resolvedAt           DateTime?          @map("resolved_at") @db.Timestamptz(6)
+  patient              Patient?           @relation(fields: [patientId], references: [id])
+  triageSession        TriageSession?     @relation(fields: [triageSessionId], references: [id])
+
+  @@index([status, createdAt])
+  @@map("safety_incidents")
+  @@schema("clinical_core")
+}
+
+/// Versión publicada del texto de consentimiento. Inmutable una vez publicada.
+model ConsentTemplate {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version      String    @unique
+  forMinors    Boolean   @default(false) @map("for_minors")
+  bodyMarkdown String    @map("body_markdown")
+  bodySha256   String    @map("body_sha256") @db.Char(64)
+  publishedAt  DateTime  @default(now()) @map("published_at") @db.Timestamptz(6)
+  consents     Consent[]
+
+  @@map("consent_templates")
+  @@schema("clinical_core")
+}
+
+/// Consentimiento informado firmado con OTP (IP, timestamp, hash OTP, versión).
+model Consent {
+  id            String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId     String            @map("patient_id") @db.Uuid
+  templateId    String            @map("template_id") @db.Uuid
+  signerRole    ConsentSignerRole @map("signer_role")
+  signerRutHash String            @map("signer_rut_hash") @db.Char(64)
+  status        ConsentStatus     @default(PENDING_OTP)
+  otpHash       String?           @map("otp_hash") @db.Char(64)
+  signerIp      String?           @map("signer_ip") @db.Inet
+  userAgent     String?           @map("user_agent")
+  signedAt      DateTime?         @map("signed_at") @db.Timestamptz(6)
+  revokedAt     DateTime?         @map("revoked_at") @db.Timestamptz(6)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  patient       Patient           @relation(fields: [patientId], references: [id])
+  template      ConsentTemplate   @relation(fields: [templateId], references: [id])
+
+  @@index([patientId, status])
+  @@map("consents")
+  @@schema("clinical_core")
+}
+
+/// Plan contratado (D0, Fonasa, S1–S6). `planCode` corresponde a las llaves
+/// de `plans` en koinonos.config.ts. Precio congelado al contratar.
+model CarePlan {
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId          String         @map("patient_id") @db.Uuid
+  planCode           String         @map("plan_code")
+  status             CarePlanStatus @default(PENDING_PAYMENT)
+  fundingSource      FundingSource  @default(PRIVATE) @map("funding_source")
+  /// Número público de la bolsa PAE/institucional (sin FK a org_anonymous).
+  fundingBagPublicNo Int?           @map("funding_bag_public_no")
+  listPriceClp       Int            @map("list_price_clp")
+  discountClp        Int            @default(0) @map("discount_clp")
+  d0CreditClp        Int            @default(0) @map("d0_credit_clp")
+  netPriceClp        Int            @map("net_price_clp")
+  installments       Int            @db.SmallInt
+  sessionsTotal      Json           @map("sessions_total")
+  sessionsUsed       Json           @default("{}") @map("sessions_used")
+  triageSessionId    String?        @map("triage_session_id") @db.Uuid
+  /// Vigencia del plan desde el primer pago (días).
+  validityDays       Int?           @map("validity_days") @db.SmallInt
+  startedAt          DateTime?      @map("started_at") @db.Timestamptz(6)
+  endsAt             DateTime?      @map("ends_at") @db.Timestamptz(6)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  patient            Patient        @relation(fields: [patientId], references: [id])
+  appointments       Appointment[]
+
+  @@index([patientId, status])
+  @@map("care_plans")
+  @@schema("clinical_core")
+}
+
+/// Bloque horario autogestionado por el especialista (sin subordinación).
+model AvailabilityBlock {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  practitionerId String        @map("practitioner_id") @db.Uuid
+  startsAt       DateTime      @map("starts_at") @db.Timestamptz(6)
+  endsAt         DateTime      @map("ends_at") @db.Timestamptz(6)
+  modality       Modality
+  serviceKinds   ServiceKind[] @map("service_kinds")
+  isPublic       Boolean       @default(true) @map("is_public")
+  practitioner   Practitioner  @relation(fields: [practitionerId], references: [id])
+
+  @@index([practitionerId, startsAt])
+  @@map("availability_blocks")
+  @@schema("clinical_core")
+}
+
+model Appointment {
+  id             String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId      String                 @map("patient_id") @db.Uuid
+  practitionerId String                 @map("practitioner_id") @db.Uuid
+  carePlanId     String?                @map("care_plan_id") @db.Uuid
+  smaSessionId   String?                @map("sma_session_id") @db.Uuid
+  serviceKind    ServiceKind            @map("service_kind")
+  modality       Modality
+  /// Número de sesión dentro del plan (1, 5 y 9 disparan ROM).
+  sessionNumber  Int                    @map("session_number") @db.SmallInt
+  startsAt       DateTime               @map("starts_at") @db.Timestamptz(6)
+  endsAt         DateTime               @map("ends_at") @db.Timestamptz(6)
+  status         AppointmentStatus      @default(SCHEDULED)
+  noShowMarkedAt DateTime?              @map("no_show_marked_at") @db.Timestamptz(6)
+  cancelledAt    DateTime?              @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason   String?                @map("cancel_reason")
+  startedAt      DateTime?              @map("started_at") @db.Timestamptz(6)
+  completedAt    DateTime?              @map("completed_at") @db.Timestamptz(6)
+  videoRoomId    String?                @map("video_room_id")
+  fonasaCode     String?                @map("fonasa_code")
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  patient        Patient                @relation(fields: [patientId], references: [id])
+  practitioner   Practitioner           @relation(fields: [practitionerId], references: [id])
+  carePlan       CarePlan?              @relation(fields: [carePlanId], references: [id])
+  smaSession     SmaSession?            @relation(fields: [smaSessionId], references: [id])
+  notes          ClinicalNote[]
+  telemetry      CallQualityTelemetry[]
+  smaParticipant SmaParticipant?
+
+  @@index([practitionerId, startsAt])
+  @@index([patientId, startsAt])
+  @@map("appointments")
+  @@schema("clinical_core")
+}
+
+/// Evolución clínica. Al pasar a SIGNED queda inmutable (trigger) y solo
+/// admite adendas. El contenido va cifrado; `contentSha256` permite verificar
+/// integridad sin descifrar.
+model ClinicalNote {
+  id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId     String             @map("patient_id") @db.Uuid
+  appointmentId String?            @map("appointment_id") @db.Uuid
+  authorId      String             @map("author_id") @db.Uuid
+  format        NoteFormat
+  status        NoteStatus         @default(DRAFT)
+  contentEnc    Bytes              @map("content_enc")
+  contentSha256 String             @map("content_sha256") @db.Char(64)
+  keyVersion    Int                @default(1) @map("key_version")
+  signedAt      DateTime?          @map("signed_at") @db.Timestamptz(6)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime           @default(now()) @map("updated_at") @db.Timestamptz(6)
+  patient       Patient            @relation(fields: [patientId], references: [id])
+  appointment   Appointment?       @relation(fields: [appointmentId], references: [id])
+  author        Practitioner       @relation("NoteAuthor", fields: [authorId], references: [id])
+  addenda       ClinicalAddendum[]
+
+  @@index([patientId, createdAt])
+  @@map("clinical_notes")
+  @@schema("clinical_core")
+}
+
+/// Adenda firmada. Append-only.
+model ClinicalAddendum {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  noteId        String       @map("note_id") @db.Uuid
+  authorId      String       @map("author_id") @db.Uuid
+  contentEnc    Bytes        @map("content_enc")
+  contentSha256 String       @map("content_sha256") @db.Char(64)
+  keyVersion    Int          @default(1) @map("key_version")
+  signedAt      DateTime     @default(now()) @map("signed_at") @db.Timestamptz(6)
+  note          ClinicalNote @relation(fields: [noteId], references: [id])
+  author        Practitioner @relation(fields: [authorId], references: [id])
+
+  @@index([noteId, signedAt])
+  @@map("clinical_addenda")
+  @@schema("clinical_core")
+}
+
+model Diagnosis {
+  id         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId  String          @map("patient_id") @db.Uuid
+  system     DiagnosisSystem
+  code       String
+  labelEnc   Bytes           @map("label_enc")
+  isPrimary  Boolean         @default(false) @map("is_primary")
+  recordedBy String          @map("recorded_by") @db.Uuid
+  recordedAt DateTime        @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  resolvedAt DateTime?       @map("resolved_at") @db.Timestamptz(6)
+  patient    Patient         @relation(fields: [patientId], references: [id])
+
+  @@index([patientId])
+  @@map("diagnoses")
+  @@schema("clinical_core")
+}
+
+/// Medición ROM (PHQ-9, GAD-7, BAT-12) en sesiones 1, 5 y 9.
+model RomAssessment {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId     String        @map("patient_id") @db.Uuid
+  carePlanId    String?       @map("care_plan_id") @db.Uuid
+  instrument    RomInstrument
+  sessionNumber Int           @map("session_number") @db.SmallInt
+  status        RomStatus     @default(SCHEDULED)
+  itemScores    Int[]         @map("item_scores") @db.SmallInt
+  totalScore    Int?          @map("total_score") @db.SmallInt
+  /// Solo PHQ-9: ítem 9 (ideación suicida), guardado aparte para la alerta.
+  item9Score    Int?          @map("item9_score") @db.SmallInt
+  sentAt        DateTime?     @map("sent_at") @db.Timestamptz(6)
+  completedAt   DateTime?     @map("completed_at") @db.Timestamptz(6)
+  patient       Patient       @relation(fields: [patientId], references: [id])
+
+  @@unique([patientId, carePlanId, instrument, sessionNumber])
+  @@map("rom_assessments")
+  @@schema("clinical_core")
+}
+
+/// Alerta temprana de deterioro (banner rojo en ficha).
+model EarlyWarningAlert {
+  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId  String        @map("patient_id") @db.Uuid
+  reason     String
+  instrument RomInstrument
+  baseline   Int?          @db.SmallInt
+  current    Int           @db.SmallInt
+  status     AlertStatus   @default(OPEN)
+  ackBy      String?       @map("ack_by") @db.Uuid
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  ackAt      DateTime?     @map("ack_at") @db.Timestamptz(6)
+  patient    Patient       @relation(fields: [patientId], references: [id])
+
+  @@index([status, createdAt])
+  @@map("early_warning_alerts")
+  @@schema("clinical_core")
+}
+
+/// Receta electrónica / receta retenida. Trigger exige `canPrescribe` y RNPI.
+model Prescription {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId        String           @map("patient_id") @db.Uuid
+  practitionerId   String           @map("practitioner_id") @db.Uuid
+  kind             PrescriptionKind
+  itemsEnc         Bytes            @map("items_enc")
+  verificationCode String           @unique @map("verification_code")
+  issuedAt         DateTime         @default(now()) @map("issued_at") @db.Timestamptz(6)
+  /// La calcula la base (trigger prescription_validity); NULL si es tratamiento permanente.
+  validUntil       DateTime?        @map("valid_until") @db.Date
+  validDays        Int              @default(30) @map("valid_days") @db.SmallInt
+  isPermanent      Boolean          @default(false) @map("is_permanent")
+  patient          Patient          @relation(fields: [patientId], references: [id])
+  practitioner     Practitioner     @relation(fields: [practitionerId], references: [id])
+
+  @@map("prescriptions")
+  @@schema("clinical_core")
+}
+
+model Certificate {
+  id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId        String       @map("patient_id") @db.Uuid
+  practitionerId   String       @map("practitioner_id") @db.Uuid
+  kind             String
+  bodyEnc          Bytes        @map("body_enc")
+  verificationCode String       @unique @map("verification_code")
+  issuedAt         DateTime     @default(now()) @map("issued_at") @db.Timestamptz(6)
+  patient          Patient      @relation(fields: [patientId], references: [id])
+  practitioner     Practitioner @relation(fields: [practitionerId], references: [id])
+
+  @@map("certificates")
+  @@schema("clinical_core")
+}
+
+/// Pruebas psicométricas (ADOS-2, WISC-V, WAIS-IV, PAI). Archivo en almacenamiento
+/// cifrado; aquí solo metadatos y puntajes.
+model PsychometricTest {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId      String   @map("patient_id") @db.Uuid
+  instrument     String
+  administeredBy String   @map("administered_by") @db.Uuid
+  scoresEnc      Bytes    @map("scores_enc")
+  fileKey        String?  @map("file_key")
+  fileSha256     String?  @map("file_sha256") @db.Char(64)
+  administeredAt DateTime @map("administered_at") @db.Timestamptz(6)
+  patient        Patient  @relation(fields: [patientId], references: [id])
+
+  @@map("psychometric_tests")
+  @@schema("clinical_core")
+}
+
+/// Bitácora diaria MEV (SMILES y sueño). Check-in de 15 segundos.
+model HabitLog {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId         String   @map("patient_id") @db.Uuid
+  logDate           DateTime @map("log_date") @db.Date
+  sleepHours        Decimal? @map("sleep_hours") @db.Decimal(3, 1)
+  morningSunlight   Boolean? @map("morning_sunlight")
+  screensCutoff     Boolean? @map("screens_cutoff")
+  vegetableServings Int?     @map("vegetable_servings") @db.SmallInt
+  legumeServings    Int?     @map("legume_servings") @db.SmallInt
+  movementMinutes   Int?     @map("movement_minutes") @db.SmallInt
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  patient           Patient  @relation(fields: [patientId], references: [id])
+
+  @@unique([patientId, logDate])
+  @@map("habit_logs")
+  @@schema("clinical_core")
+}
+
+/// Solicitudes ARCOP (Ley 21.719).
+model ArcopRequest {
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId    String      @map("patient_id") @db.Uuid
+  kind         ArcopKind
+  status       ArcopStatus @default(RECEIVED)
+  detail       String?
+  responseNote String?     @map("response_note")
+  dueAt        DateTime    @map("due_at") @db.Timestamptz(6)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  fulfilledAt  DateTime?   @map("fulfilled_at") @db.Timestamptz(6)
+  /// Copia de la ficha (Bundle HL7 FHIR) cifrada, para acceso o portabilidad.
+  exportEnc    Bytes?      @map("export_enc")
+  exportSha256 String?     @map("export_sha256") @db.Char(64)
+  fulfilledBy  String?     @map("fulfilled_by") @db.Uuid
+  patient      Patient     @relation(fields: [patientId], references: [id])
+
+  @@map("arcop_requests")
+  @@schema("clinical_core")
+}
+
+/// Registro idempotente de recordatorios y avisos enviados por los procesos programados.
+model NotificationLog {
+  refId  String   @map("ref_id") @db.Uuid
+  kind   String
+  sentAt DateTime @default(now()) @map("sent_at") @db.Timestamptz(6)
+
+  @@id([refId, kind])
+  @@map("notification_log")
+  @@schema("clinical_core")
+}
+
+/// Contador mensual del ring-fencing de Psiquiatría IJ (una fila por mes).
+/// Las reservas pasan por clinical_core.reserve_ring_fence_slot(), que
+/// bloquea esta fila con SELECT ... FOR UPDATE.
+model RingFenceMonth {
+  month           DateTime           @id @db.Date
+  capacity        Int                @db.SmallInt
+  schoolT3Cap     Int                @map("school_t3_cap") @db.SmallInt
+  internalRefCap  Int                @map("internal_ref_cap") @db.SmallInt
+  followupCap     Int                @map("followup_cap") @db.SmallInt
+  overflowAtSlots Int                @map("overflow_at_slots") @db.SmallInt
+  overflowOpen    Boolean            @default(false) @map("overflow_open")
+  bookings        RingFenceBooking[]
+
+  @@map("ring_fence_months")
+  @@schema("clinical_core")
+}
+
+model RingFenceBooking {
+  id                    String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  month                 DateTime           @db.Date
+  partition             RingFencePartition
+  patientId             String             @map("patient_id") @db.Uuid
+  appointmentId         String?            @unique @map("appointment_id") @db.Uuid
+  referralSummaryNoteId String?            @map("referral_summary_note_id") @db.Uuid
+  bookedBy              String?            @map("booked_by") @db.Uuid
+  cancelledAt           DateTime?          @map("cancelled_at") @db.Timestamptz(6)
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  monthRef              RingFenceMonth     @relation(fields: [month], references: [month])
+  patient               Patient            @relation(fields: [patientId], references: [id])
+
+  @@index([month, partition])
+  @@map("ring_fence_bookings")
+  @@schema("clinical_core")
+}
+
+/// Consulta Médica Grupal Compartida MEV (SMA, 6–8 pacientes, 60 min).
+model SmaSession {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  practitionerId String           @map("practitioner_id") @db.Uuid
+  startsAt       DateTime         @map("starts_at") @db.Timestamptz(6)
+  durationMin    Int              @default(60) @map("duration_min") @db.SmallInt
+  minPatients    Int              @default(6) @map("min_patients") @db.SmallInt
+  maxPatients    Int              @default(8) @map("max_patients") @db.SmallInt
+  topic          String?
+  closedAt       DateTime?        @map("closed_at") @db.Timestamptz(6)
+  practitioner   Practitioner     @relation(fields: [practitionerId], references: [id])
+  participants   SmaParticipant[]
+  appointments   Appointment[]
+
+  @@map("sma_sessions")
+  @@schema("clinical_core")
+}
+
+model SmaParticipant {
+  smaSessionId  String       @map("sma_session_id") @db.Uuid
+  patientId     String       @map("patient_id") @db.Uuid
+  attended      Boolean?
+  turnStartedAt DateTime?    @map("turn_started_at") @db.Timestamptz(6)
+  turnEndedAt   DateTime?    @map("turn_ended_at") @db.Timestamptz(6)
+  appointmentId String?      @unique @map("appointment_id") @db.Uuid
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id])
+  smaSession    SmaSession   @relation(fields: [smaSessionId], references: [id])
+  patient       Patient      @relation(fields: [patientId], references: [id])
+
+  @@id([smaSessionId, patientId])
+  @@map("sma_participants")
+  @@schema("clinical_core")
+}
+
+/// Telemetría de calidad de videollamada (sin contenido de audio/video).
+model CallQualityTelemetry {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  appointmentId String      @map("appointment_id") @db.Uuid
+  sampledAt     DateTime    @default(now()) @map("sampled_at") @db.Timestamptz(6)
+  bitrateKbps   Int?        @map("bitrate_kbps")
+  packetLossPct Decimal?    @map("packet_loss_pct") @db.Decimal(5, 2)
+  rttMs         Int?        @map("rtt_ms")
+  audioOnly     Boolean     @default(false) @map("audio_only")
+  preflightOk   Boolean?    @map("preflight_ok")
+  /// PATIENT o PRACTITIONER.
+  participant   String?
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+
+  @@index([appointmentId])
+  @@map("call_quality_telemetry")
+  @@schema("clinical_core")
+}
+
+// =============================================================================
+// EDUCATION — MTSS (sin acceso a fichas clínicas)
+// =============================================================================
+
+model School {
+  id             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String               @unique @map("organization_id") @db.Uuid
+  rbd            String               @unique
+  studentCount   Int                  @map("student_count")
+  segment        SchoolSegment
+  sepFunded      Boolean              @default(false) @map("sep_funded")
+  organization   Organization         @relation(fields: [organizationId], references: [id])
+  screenings     ScreeningAggregate[]
+  protocolCases  ProtocolCase[]
+  referrals      SchoolReferral[]
+  sepFolders     SepMonthlyFolder[]
+  trainings      TrainingRecord[]
+  cicoStudents   CicoStudent[]
+
+  @@map("schools")
+  @@schema("education")
+}
+
+/// Resultado agregado del tamizaje Dual-Factor por curso y corte.
+model ScreeningAggregate {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId              String   @map("school_id") @db.Uuid
+  year                  Int      @db.SmallInt
+  cut                   Int      @db.SmallInt
+  courseLabel           String   @map("course_label")
+  respondents           Int
+  completeMentalHealth  Int      @map("complete_mental_health")
+  vulnerable            Int
+  symptomaticButContent Int      @map("symptomatic_but_content")
+  troubled              Int
+  internalizingFlags    Int      @map("internalizing_flags")
+  /// PARVULARIA, BASICA_1 (1.°–4.°), BASICA_2 (5.°–8.°) o MEDIA.
+  cycle                 String
+  enteredBy             String?  @map("entered_by") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  school                School   @relation(fields: [schoolId], references: [id])
+
+  @@unique([schoolId, year, cut, courseLabel])
+  @@map("screening_aggregates")
+  @@schema("education")
+}
+
+/// Caso de protocolo obligatorio con plazos legales vigilados.
+model ProtocolCase {
+  id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId      String             @map("school_id") @db.Uuid
+  protocol      SchoolProtocol
+  status        ProtocolCaseStatus @default(OPENED)
+  /// Código interno del estudiante (no RUT) asignado por el colegio.
+  studentRef    String             @map("student_ref")
+  openedAt      DateTime           @default(now()) @map("opened_at") @db.Timestamptz(6)
+  due24hAt      DateTime           @map("due_24h_at") @db.Timestamptz(6)
+  due48hAt      DateTime           @map("due_48h_at") @db.Timestamptz(6)
+  due10dAt      DateTime           @map("due_10d_at") @db.Timestamptz(6)
+  step24hDoneAt DateTime?          @map("step_24h_done_at") @db.Timestamptz(6)
+  step48hDoneAt DateTime?          @map("step_48h_done_at") @db.Timestamptz(6)
+  step10dDoneAt DateTime?          @map("step_10d_done_at") @db.Timestamptz(6)
+  closedAt      DateTime?          @map("closed_at") @db.Timestamptz(6)
+  courseLabel   String?            @map("course_label")
+  /// Resumen sin datos clínicos ni RUT (máx. 1000 caracteres).
+  summary       String             @default("")
+  openedBy      String?            @map("opened_by") @db.Uuid
+  school        School             @relation(fields: [schoolId], references: [id])
+  actions       ProtocolAction[]
+  referrals     SchoolReferral[]
+
+  @@index([schoolId, status])
+  @@map("protocol_cases")
+  @@schema("education")
+}
+
+/// Derivación Fast-Track Tramo 3. El colegio entrega un código; la familia
+/// lo ingresa en el triaje. El colegio solo ve el estado, nunca la ficha.
+model SchoolReferral {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId       String        @map("school_id") @db.Uuid
+  referralCode   String        @unique @map("referral_code")
+  tier           Int           @default(3) @db.SmallInt
+  status         String        @default("ISSUED")
+  issuedAt       DateTime      @default(now()) @map("issued_at") @db.Timestamptz(6)
+  redeemedAt     DateTime?     @map("redeemed_at") @db.Timestamptz(6)
+  protocolCaseId String?       @map("protocol_case_id") @db.Uuid
+  issuedBy       String?       @map("issued_by") @db.Uuid
+  expiresAt      DateTime      @default(dbgenerated("(now() + '30 days'::interval)")) @map("expires_at") @db.Timestamptz(6)
+  school         School        @relation(fields: [schoolId], references: [id])
+  protocolCase   ProtocolCase? @relation(fields: [protocolCaseId], references: [id])
+
+  @@map("school_referrals")
+  @@schema("education")
+}
+
+model TrainingRecord {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId    String   @map("school_id") @db.Uuid
+  title       String
+  heldAt      DateTime @map("held_at") @db.Timestamptz(6)
+  attendees   Int
+  actaFileKey String?  @map("acta_file_key")
+  facilitator String?
+  createdBy   String?  @map("created_by") @db.Uuid
+  school      School   @relation(fields: [schoolId], references: [id])
+
+  @@map("training_records")
+  @@schema("education")
+}
+
+/// Carpeta mensual de verificación PME/SEP para la Superintendencia.
+model SepMonthlyFolder {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId    String   @map("school_id") @db.Uuid
+  month       DateTime @db.Date
+  fileKey     String?  @map("file_key")
+  sha256      String?  @db.Char(64)
+  generatedAt DateTime @default(now()) @map("generated_at") @db.Timestamptz(6)
+  content     Json?
+  generatedBy String?  @map("generated_by") @db.Uuid
+  school      School   @relation(fields: [schoolId], references: [id])
+
+  @@unique([schoolId, month])
+  @@map("sep_monthly_folders")
+  @@schema("education")
+}
+
+/// Bitácora de un caso de protocolo (solo inserción).
+model ProtocolAction {
+  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseId    String       @map("case_id") @db.Uuid
+  /// 1 = 24 h, 2 = 48 h, 3 = 10 días; null = nota libre.
+  step      Int?         @db.SmallInt
+  note      String
+  createdBy String?      @map("created_by") @db.Uuid
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  case      ProtocolCase @relation(fields: [caseId], references: [id])
+
+  @@index([caseId, createdAt], map: "protocol_actions_case")
+  @@map("protocol_actions")
+  @@schema("education")
+}
+
+/// Estudiante en CICO Internalizante (código interno del colegio, nunca RUT).
+model CicoStudent {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId    String      @map("school_id") @db.Uuid
+  studentRef  String      @map("student_ref")
+  courseLabel String      @map("course_label")
+  mentorLabel String      @map("mentor_label")
+  goalPct     Int         @default(80) @map("goal_pct") @db.SmallInt
+  startedOn   DateTime    @default(dbgenerated("CURRENT_DATE")) @map("started_on") @db.Date
+  /// ACTIVE, FADED (retiro gradual), ESCALATED (Tramo 3) o CLOSED.
+  status      String      @default("ACTIVE")
+  closedOn    DateTime?   @map("closed_on") @db.Date
+  createdBy   String?     @map("created_by") @db.Uuid
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  school      School      @relation(fields: [schoolId], references: [id])
+  points      CicoPoint[]
+
+  @@map("cico_students")
+  @@schema("education")
+}
+
+/// Registro diario CICO (check-in / check-out y puntos de la tarjeta).
+model CicoPoint {
+  cicoStudentId  String      @map("cico_student_id") @db.Uuid
+  day            DateTime    @db.Date
+  pointsEarned   Int         @map("points_earned") @db.SmallInt
+  pointsPossible Int         @map("points_possible") @db.SmallInt
+  checkedIn      Boolean     @default(true) @map("checked_in")
+  checkedOut     Boolean     @default(true) @map("checked_out")
+  recordedBy     String?     @map("recorded_by") @db.Uuid
+  recordedAt     DateTime    @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  student        CicoStudent @relation(fields: [cicoStudentId], references: [id])
+
+  @@id([cicoStudentId, day])
+  @@map("cico_points")
+  @@schema("education")
+}
+
+// =============================================================================
+// ORG_ANONYMOUS — IDOK-42 y bolsas PAE (aislamiento absoluto)
+// Ninguna relación hacia otros esquemas. `clientRef` es un UUID opaco
+// sin FK; el cruce con platform.organizations solo ocurre en la capa de
+// aplicación, en el panel ejecutivo, y nunca a nivel de respuesta.
+// =============================================================================
+
+model IdokCampaign {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clientRef         String         @map("client_ref") @db.Uuid
+  title             String
+  /// Token público del QR "Right On Site". Rotable.
+  qrToken           String         @unique @map("qr_token")
+  opensOn           DateTime       @map("opens_on") @db.Date
+  closesOn          DateTime       @map("closes_on") @db.Date
+  includesPastoral  Boolean        @default(false) @map("includes_pastoral")
+  /// Versión de textos congelada al crear la campaña.
+  instrumentVersion String         @map("instrument_version")
+  /// Snapshot de los cortes de lectura (desde koinonos.config.ts).
+  thresholdsJson    Json           @map("thresholds_json")
+  /// PROVISIONAL o CALIBRATED.
+  calibrationStatus String         @map("calibration_status")
+  units             IdokUnit[]
+  responses         IdokResponse[]
+
+  @@map("idok_campaigns")
+  @@schema("org_anonymous")
+}
+
+/// Unidad organizacional (área, sede, Campo). `mergeIntoUnitId` es el
+/// destino cuando la unidad no alcanza k = 5.
+model IdokUnit {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  campaignId      String         @map("campaign_id") @db.Uuid
+  label           String
+  mergeIntoUnitId String?        @map("merge_into_unit_id") @db.Uuid
+  campaign        IdokCampaign   @relation(fields: [campaignId], references: [id])
+  responses       IdokResponse[]
+
+  @@unique([campaignId, label])
+  @@map("idok_units")
+  @@schema("org_anonymous")
+}
+
+/// Respuesta anónima. SIN user_id, RUT, email ni IP. Solo fecha (sin hora)
+/// para impedir correlación temporal con registros de acceso.
+model IdokResponse {
+  id             String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  campaignId     String             @map("campaign_id") @db.Uuid
+  unitId         String             @map("unit_id") @db.Uuid
+  respondentType IdokRespondentType @map("respondent_type")
+  submittedOn    DateTime           @default(dbgenerated("CURRENT_DATE")) @map("submitted_on") @db.Date
+  campaign       IdokCampaign       @relation(fields: [campaignId], references: [id])
+  unit           IdokUnit           @relation(fields: [unitId], references: [id])
+  answers        IdokAnswer[]
+
+  @@index([campaignId, unitId])
+  @@map("idok_responses")
+  @@schema("org_anonymous")
+}
+
+model IdokAnswer {
+  responseId  String       @map("response_id") @db.Uuid
+  itemCode    String       @map("item_code")
+  block       IdokBlock
+  rawValue    Int          @map("raw_value") @db.SmallInt
+  /// Valor después de invertir ítems (R). Calculado por trigger.
+  scoredValue Int          @map("scored_value") @db.SmallInt
+  response    IdokResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+
+  @@id([responseId, itemCode])
+  @@map("idok_answers")
+  @@schema("org_anonymous")
+}
+
+/// Catálogo de ítems IDOK-42 con escala e inversión (R).
+model IdokItem {
+  code              String    @id
+  block             IdokBlock
+  position          Int       @db.SmallInt
+  text              String
+  scaleMin          Int       @map("scale_min") @db.SmallInt
+  scaleMax          Int       @map("scale_max") @db.SmallInt
+  reversed          Boolean   @default(false)
+  collaboratorsOnly Boolean   @default(false) @map("collaborators_only")
+  /// DRAFT_WORKING_COPY: redacción de trabajo (v0.9-draft); OFFICIAL: texto validado o licenciado.
+  status            String    @default("DRAFT_WORKING_COPY")
+  instrumentVersion String    @default("v0.9-draft") @map("instrument_version")
+
+  @@map("idok_items")
+  @@schema("org_anonymous")
+}
+
+/// Bolsa anónima (PAE pastoral o institucional). Se factura como
+/// "Bolsa Institucional Anónima N° X". `creditsTotal` lo calcula la base
+/// como suma de `composition` (créditos por prestación).
+model PaeBag {
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  publicNumber Int              @unique @default(dbgenerated("nextval('org_anonymous.bag_public_number'::regclass)")) @map("public_number")
+  clientRef    String           @map("client_ref") @db.Uuid
+  /// PAE_PASTORAL | INSTITUTIONAL
+  kind         String           @default("PAE_PASTORAL")
+  composition  Json             @default("{}")
+  createdOn    DateTime         @default(dbgenerated("CURRENT_DATE")) @map("created_on") @db.Date
+  creditsTotal Int              @map("credits_total")
+  validFrom    DateTime         @map("valid_from") @db.Date
+  validUntil   DateTime         @map("valid_until") @db.Date
+  accessCodes  PaeAccessCode[]
+  consumptions PaeConsumption[]
+
+  @@map("pae_bags")
+  @@schema("org_anonymous")
+}
+
+/// Código de acceso independiente (pastor / esposa de pastor). Solo hash.
+model PaeAccessCode {
+  id         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bagId      String             @map("bag_id") @db.Uuid
+  codeHash   String             @unique @map("code_hash") @db.Char(64)
+  audience   IdokRespondentType
+  redeemedOn DateTime?          @map("redeemed_on") @db.Date
+  issuedOn   DateTime           @default(dbgenerated("CURRENT_DATE")) @map("issued_on") @db.Date
+  bag        PaeBag             @relation(fields: [bagId], references: [id])
+
+  @@map("pae_access_codes")
+  @@schema("org_anonymous")
+}
+
+/// Consumo de un crédito. Sin paciente ni profesional: solo fecha y tipo.
+model PaeConsumption {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bagId       String   @map("bag_id") @db.Uuid
+  serviceKind String   @map("service_kind")
+  executedOn  DateTime @map("executed_on") @db.Date
+  bag         PaeBag   @relation(fields: [bagId], references: [id])
+
+  @@index([bagId, executedOn])
+  @@map("pae_consumptions")
+  @@schema("org_anonymous")
+}
+
+// =============================================================================
+// BILLING — pagos, DTE SII, liquidaciones
+// =============================================================================
+
+/// Toda operación con efectos financieros lleva `idempotencyKey` única.
+model Payment {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  idempotencyKey String           @unique @map("idempotency_key")
+  gateway        PaymentGateway
+  status         PaymentStatus    @default(PENDING)
+  amountClp      Int              @map("amount_clp")
+  payerUserId    String?          @map("payer_user_id") @db.Uuid
+  carePlanId     String?          @map("care_plan_id") @db.Uuid
+  b2bOrgId       String?          @map("b2b_org_id") @db.Uuid
+  installmentNo  Int?             @map("installment_no") @db.SmallInt
+  gatewayTxId    String?          @map("gateway_tx_id")
+  gatewayPayload Json?            @map("gateway_payload")
+  paidAt         DateTime?        @map("paid_at") @db.Timestamptz(6)
+  patientId      String?          @map("patient_id") @db.Uuid
+  dueOn          DateTime?        @map("due_on") @db.Date
+  /// Orden de compra enviada a la pasarela (≤ 26 caracteres, única).
+  buyOrder       String?          @map("buy_order")
+  failureCode    String?          @map("failure_code")
+  refundedClp    Int              @default(0) @map("refunded_clp")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  attempts       PaymentAttempt[]
+  dteDocuments   DteDocument[]
+
+  @@unique([gateway, gatewayTxId])
+  @@index([carePlanId])
+  @@map("payments")
+  @@schema("billing")
+}
+
+/// Reintentos PAT d+1 / d+3 / d+7.
+model PaymentAttempt {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  paymentId    String    @map("payment_id") @db.Uuid
+  attemptNo    Int       @map("attempt_no") @db.SmallInt
+  scheduledFor DateTime  @map("scheduled_for") @db.Timestamptz(6)
+  executedAt   DateTime? @map("executed_at") @db.Timestamptz(6)
+  responseCode String?   @map("response_code")
+  payment      Payment   @relation(fields: [paymentId], references: [id])
+
+  @@unique([paymentId, attemptNo])
+  @@map("payment_attempts")
+  @@schema("billing")
+}
+
+/// Webhook recibido (Webpay, Khipu, SII, WhatsApp). La firma HMAC se valida
+/// antes de insertar; `eventId` impide procesar dos veces.
+model WebhookEvent {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  source      String
+  eventId     String    @map("event_id")
+  signatureOk Boolean   @map("signature_ok")
+  payload     Json
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
+
+  @@unique([source, eventId])
+  @@map("webhook_events")
+  @@schema("billing")
+}
+
+/// Tarjeta inscrita en Oneclick Mall; `tbkUserEnc` va cifrado (AES-GCM).
+model CardInscription {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  username         String
+  inscriptionToken String?   @unique @map("inscription_token")
+  status           String    @default("PENDING")
+  tbkUserEnc       Bytes?    @map("tbk_user_enc")
+  cardType         String?   @map("card_type")
+  cardLast4        String?   @map("card_last4") @db.Char(4)
+  responseCode     Int?      @map("response_code")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  activatedAt      DateTime? @map("activated_at") @db.Timestamptz(6)
+  removedAt        DateTime? @map("removed_at") @db.Timestamptz(6)
+
+  @@map("card_inscriptions")
+  @@schema("billing")
+}
+
+/// Documento de compra clasificado para el crédito fiscal del F29.
+model PurchaseInvoice {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  issuer      DteIssuer
+  period      DateTime  @db.Date
+  supplierRut String    @map("supplier_rut")
+  docType     Int       @map("doc_type") @db.SmallInt
+  folio       BigInt
+  netClp      Int       @default(0) @map("net_clp")
+  exemptClp   Int       @default(0) @map("exempt_clp")
+  ivaClp      Int       @default(0) @map("iva_clp")
+  /// AFECTO (crédito íntegro), COMUN (proporcional Art. 23 N° 3) o EXENTO.
+  usage       String
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy   String?   @map("created_by") @db.Uuid
+
+  @@unique([issuer, supplierRut, docType, folio])
+  @@map("purchase_invoices")
+  @@schema("billing")
+}
+
+/// Rango de folios autorizado por el SII (CAF) por emisor y tipo de DTE.
+model CafFolioRange {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  issuer       DteIssuer
+  dteType      Int       @map("dte_type") @db.SmallInt
+  folioFrom    Int       @map("folio_from")
+  folioTo      Int       @map("folio_to")
+  nextFolio    Int       @map("next_folio")
+  cafXmlEnc    Bytes     @map("caf_xml_enc")
+  authorizedAt DateTime  @map("authorized_at") @db.Timestamptz(6)
+  exhaustedAt  DateTime? @map("exhausted_at") @db.Timestamptz(6)
+
+  @@unique([issuer, dteType, folioFrom])
+  @@map("caf_folio_ranges")
+  @@schema("billing")
+}
+
+/// Documento tributario electrónico emitido (o en cola de contingencia).
+model DteDocument {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  idempotencyKey  String    @unique @map("idempotency_key")
+  issuer          DteIssuer
+  dteType         Int       @map("dte_type") @db.SmallInt
+  folio           Int?
+  status          DteStatus @default(QUEUED)
+  netClp          Int       @map("net_clp")
+  exemptClp       Int       @default(0) @map("exempt_clp")
+  ivaClp          Int       @default(0) @map("iva_clp")
+  totalClp        Int       @map("total_clp")
+  receiverRut     String?   @map("receiver_rut")
+  /// Glosa. En facturas ciegas pastorales: "Bolsa Institucional Anónima N° X".
+  description     String
+  isBlind         Boolean   @default(false) @map("is_blind")
+  referencesDteId String?   @map("references_dte_id") @db.Uuid
+  paymentId       String?   @map("payment_id") @db.Uuid
+  appointmentId   String?   @map("appointment_id") @db.Uuid
+  siiTrackId      String?   @map("sii_track_id")
+  xmlKey          String?   @map("xml_key")
+  issuedAt        DateTime? @map("issued_at") @db.Timestamptz(6)
+  cafRangeId      String?   @map("caf_range_id") @db.Uuid
+  /// Intentos de envío al proveedor (contingencia con backoff).
+  attempts        Int       @default(0) @db.SmallInt
+  lastError       String?   @map("last_error")
+  nextAttemptAt   DateTime? @map("next_attempt_at") @db.Timestamptz(6)
+  receiverName    String?   @map("receiver_name")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  payment         Payment?  @relation(fields: [paymentId], references: [id])
+
+  @@unique([issuer, dteType, folio])
+  @@index([status])
+  @@map("dte_documents")
+  @@schema("billing")
+}
+
+/// Perfil financiero del especialista (nivel de mérito y régimen tributario).
+model SpecialistFinanceProfile {
+  practitionerId     String                     @id @map("practitioner_id") @db.Uuid
+  meritLevel         MeritLevel                 @default(BASE) @map("merit_level")
+  taxRegime          TaxRegime                  @default(BHE) @map("tax_regime")
+  societyRut         String?                    @map("society_rut")
+  scholarshipUsedClp Int                        @default(0) @map("scholarship_used_clp")
+  phantomEquityUnits Int                        @default(0) @map("phantom_equity_units")
+  updatedAt          DateTime                   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  settlements        SpecialistSettlementLine[]
+
+  @@map("specialist_finance_profiles")
+  @@schema("billing")
+}
+
+/// Línea de liquidación por prestación ejecutada (incluye no-show < 24 h).
+model SpecialistSettlementLine {
+  id                  String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  idempotencyKey      String                   @unique @map("idempotency_key")
+  practitionerId      String                   @map("practitioner_id") @db.Uuid
+  appointmentId       String?                  @map("appointment_id") @db.Uuid
+  period              DateTime                 @db.Date
+  netCollectedClp     Int                      @map("net_collected_clp")
+  sharePct            Decimal                  @map("share_pct") @db.Decimal(5, 2)
+  grossFeeClp         Int                      @map("gross_fee_clp")
+  retentionPct        Decimal                  @map("retention_pct") @db.Decimal(5, 2)
+  retentionClp        Int                      @map("retention_clp")
+  netPayableClp       Int                      @map("net_payable_clp")
+  isNoShow            Boolean                  @default(false) @map("is_no_show")
+  carePlanId          String?                  @map("care_plan_id") @db.Uuid
+  /// ACCRUED: devengada. HELD: retenida hasta que el plan recaude lo suficiente.
+  accrualStatus       String                   @default("ACCRUED") @map("accrual_status")
+  releasedAt          DateTime?                @map("released_at") @db.Timestamptz(6)
+  monthlySettlementId String?                  @map("monthly_settlement_id") @db.Uuid
+  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  profile             SpecialistFinanceProfile @relation(fields: [practitionerId], references: [practitionerId])
+
+  @@index([practitionerId, period])
+  @@map("specialist_settlement_lines")
+  @@schema("billing")
+}
+
+/// Borrador mensual del F29 (IVA proporcional, retenciones, PPM).
+model F29Draft {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  issuer               DteIssuer
+  period               DateTime  @db.Date
+  salesAffectClp       BigInt    @map("sales_affect_clp")
+  salesExemptClp       BigInt    @map("sales_exempt_clp")
+  debitIvaClp          BigInt    @map("debit_iva_clp")
+  creditIvaTotalClp    BigInt    @map("credit_iva_total_clp")
+  proportionalFactor   Decimal   @map("proportional_factor") @db.Decimal(7, 6)
+  creditIvaUsableClp   BigInt    @map("credit_iva_usable_clp")
+  retentionsClp        BigInt    @map("retentions_clp")
+  ppmClp               BigInt    @map("ppm_clp")
+  creditIvaSpecificClp BigInt    @default(0) @map("credit_iva_specific_clp")
+  creditIvaCommonClp   BigInt    @default(0) @map("credit_iva_common_clp")
+  ivaToPayClp          BigInt    @default(0) @map("iva_to_pay_clp")
+  remanenteClp         BigInt    @default(0) @map("remanente_clp")
+  totalToPayClp        BigInt    @default(0) @map("total_to_pay_clp")
+  ytdAffectClp         BigInt    @default(0) @map("ytd_affect_clp")
+  ytdExemptClp         BigInt    @default(0) @map("ytd_exempt_clp")
+  generatedAt          DateTime  @default(now()) @map("generated_at") @db.Timestamptz(6)
+
+  @@unique([issuer, period])
+  @@map("f29_drafts")
+  @@schema("billing")
+}
+
+// =============================================================================
+// AUDIT_CORE — bitácora WORM encadenada
+// =============================================================================
+
+/// Append-only. `current_row_hash` = SHA-256(prev_row_hash || campos canónicos),
+/// calculado por trigger. Cualquier UPDATE/DELETE es rechazado por la BD.
+/// `seq` lo asigna audit_core.next_chain_seq(), que toma el candado de la
+/// cadena antes de numerar: así el orden de `seq` es el orden de commit.
+model AuditLog {
+  seq            BigInt      @id @default(dbgenerated("audit_core.next_chain_seq()"))
+  eventId        String      @unique @default(dbgenerated("gen_random_uuid()")) @map("event_id") @db.Uuid
+  occurredAt     DateTime    @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  module         AuditModule
+  actorId        String?     @map("actor_id") @db.Uuid
+  actorRole      String      @map("actor_role")
+  action         String
+  entityType     String      @map("entity_type")
+  entityId       String?     @map("entity_id")
+  beforeHash     String?     @map("before_hash") @db.Char(64)
+  afterHash      String?     @map("after_hash") @db.Char(64)
+  /// Metadatos no sensibles (nunca contenido clínico).
+  metadata       Json        @default("{}")
+  ipHash         String?     @map("ip_hash") @db.Char(64)
+  prevRowHash    String      @map("prev_row_hash") @db.Char(64)
+  currentRowHash String      @unique @map("current_row_hash") @db.Char(64)
+
+  @@index([module, occurredAt])
+  @@index([entityType, entityId])
+  @@index([actorId, occurredAt])
+  @@map("audit_logs")
+  @@schema("audit_core")
+}
+
+// =============================================================================
+// Reglas aprobadas 07-12-2026 (migración 20261207000500_approved_rules)
+// =============================================================================
+
+/// Anexo de Participación Virtual (Phantom Equity, 5 % del pool).
+model PhantomEquityGrant {
+  practitionerId  String    @id @map("practitioner_id") @db.Uuid
+  annexSignedAt   DateTime  @map("annex_signed_at") @db.Date
+  poolSharePct    Decimal   @map("pool_share_pct") @db.Decimal(6, 4)
+  status          String    @default("ACTIVE")
+  leaverReason    String?   @map("leaver_reason")
+  statusChangedAt DateTime? @map("status_changed_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("phantom_equity_grants")
+  @@schema("billing")
+}
+
+/// Firma electrónica avanzada de recetas retenidas y cheque (solo inserción).
+model PrescriptionSignature {
+  prescriptionId       String   @id @map("prescription_id") @db.Uuid
+  provider             String
+  signatureRef         String   @map("signature_ref")
+  signedDocumentSha256 String   @map("signed_document_sha256") @db.Char(64)
+  signedAt             DateTime @default(now()) @map("signed_at") @db.Timestamptz(6)
+
+  @@map("prescription_signatures")
+  @@schema("clinical_core")
+}
+
+/// Bandeja de avisos al paciente: idempotente, con reintentos y respaldo por correo.
+model NotificationOutbox {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  idempotencyKey  String    @map("idempotency_key") @db.Char(64)
+  refId           String    @map("ref_id") @db.Uuid
+  triggerType     String    @map("trigger_type")
+  patientId       String    @map("patient_id") @db.Uuid
+  recipientUserId String    @map("recipient_user_id") @db.Uuid
+  primaryChannel  String    @map("primary_channel")
+  params          Json      @default("[]")
+  status          String    @default("PENDING")
+  attempts        Int       @default(0) @db.SmallInt
+  nextAttemptAt   DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  wamid           String?
+  emailSentAt     DateTime? @map("email_sent_at") @db.Timestamptz(6)
+  lastError       String?   @map("last_error")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([idempotencyKey, recipientUserId])
+  @@map("notification_outbox")
+  @@schema("clinical_core")
+}
+
+/// Notificaciones dentro del portal del paciente.
+model PatientNotification {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId String    @map("patient_id") @db.Uuid
+  kind      String
+  title     String
+  body      String
+  link      String?
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(6)
+
+  @@index([patientId, createdAt(sort: Desc)])
+  @@map("patient_notifications")
+  @@schema("clinical_core")
+}
+
+/// Incidencias del panel operativo.
+model OpsIncident {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind       String
+  refId      String?   @map("ref_id") @db.Uuid
+  detail     String
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(6)
+  resolvedBy String?   @map("resolved_by") @db.Uuid
+
+  @@map("ops_incidents")
+  @@schema("platform")
+}
+
+/// Encuesta de calidad por sesión (bono de permanencia). Nota del profesional y de la plataforma por separado.
+model SpecialistNpsRating {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  appointmentId        String   @unique @map("appointment_id") @db.Uuid
+  specialistId         String   @map("specialist_id") @db.Uuid
+  scoreSpecialist0To10 Int      @map("score_specialist_0_10") @db.SmallInt
+  scorePlatform0To10   Int      @map("score_platform_0_10") @db.SmallInt
+  commentEncrypted     Bytes?   @map("comment_encrypted")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([specialistId, createdAt])
+  @@map("specialist_nps_ratings")
+  @@schema("clinical_core")
+}
+
+// =============================================================================
+// Ola 1 (migración 0800). Reglas en SQL: hitos RTW por trigger, SLA de crisis
+// en horas hábiles, precios por retainer y RLS.
+// =============================================================================
+
+/// Calendario oficial de feriados nacionales de Chile (editable). Sin feriados regionales.
+model SystemHoliday {
+  day   DateTime @db.Date
+  name  String
+  /// NACIONAL (cuenta para el SLA y los bancos) o BANCARIO (solo nóminas).
+  scope String   @default("NACIONAL")
+
+  @@id([day, name])
+  @@map("system_holidays")
+  @@schema("platform")
+}
+
+/// #5 Grupo CRAFT para familias (el familiar es el paciente).
+model CraftGroup {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title           String
+  facilitatorId   String            @map("facilitator_id") @db.Uuid
+  startsOn        DateTime          @map("starts_on") @db.Date
+  sessionsPlanned Int               @default(8) @map("sessions_planned") @db.SmallInt
+  sessionMinutes  Int               @default(90) @map("session_minutes") @db.SmallInt
+  capacity        Int               @default(10) @db.SmallInt
+  modality        String            @default("ONLINE")
+  status          String            @default("OPEN")
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  enrollments     CraftEnrollment[]
+
+  @@map("craft_groups")
+  @@schema("clinical_core")
+}
+
+model CraftEnrollment {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  groupId           String            @map("group_id") @db.Uuid
+  patientId         String            @map("patient_id") @db.Uuid
+  relation          String
+  referralSource    String            @default("DIRECTO") @map("referral_source")
+  status            String            @default("ACTIVE")
+  lovedOneEngagedOn DateTime?         @map("loved_one_engaged_on") @db.Date
+  enrolledAt        DateTime          @default(now()) @map("enrolled_at") @db.Timestamptz(6)
+  /// CRAFT_GENERAL o CRAFT_S6_PREFERENTE.
+  priceCode         String?           @map("price_code")
+  carePlanId        String?           @map("care_plan_id") @db.Uuid
+  s6PatientId       String?           @map("s6_patient_id") @db.Uuid
+  group             CraftGroup        @relation(fields: [groupId], references: [id])
+  attendance        CraftAttendance[]
+
+  @@unique([groupId, patientId])
+  @@map("craft_enrollments")
+  @@schema("clinical_core")
+}
+
+model CraftAttendance {
+  enrollmentId String          @map("enrollment_id") @db.Uuid
+  sessionNo    Int             @map("session_no") @db.SmallInt
+  present      Boolean
+  recordedAt   DateTime        @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  enrollment   CraftEnrollment @relation(fields: [enrollmentId], references: [id])
+
+  @@id([enrollmentId, sessionNo])
+  @@map("craft_attendance")
+  @@schema("clinical_core")
+}
+
+/// #4 Retorno al Trabajo OMS (8 semanas, $585.000 por caso).
+model RtwCase {
+  id                   String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId            String         @map("patient_id") @db.Uuid
+  employerOrgId        String?        @map("employer_org_id") @db.Uuid
+  leadPractitionerId   String         @map("lead_practitioner_id") @db.Uuid
+  startedOn            DateTime       @map("started_on") @db.Date
+  /// Lo fija la base: inicio + 55 días.
+  endsOn               DateTime       @default(dbgenerated("CURRENT_DATE")) @map("ends_on") @db.Date
+  priceClp             Int            @default(585000) @map("price_clp")
+  employerShareConsent Boolean        @default(false) @map("employer_share_consent")
+  status               String         @default("OPEN")
+  cancelledReason      String?        @map("cancelled_reason")
+  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy            String?        @map("created_by") @db.Uuid
+  milestones           RtwMilestone[]
+
+  @@map("rtw_cases")
+  @@schema("clinical_core")
+}
+
+model RtwMilestone {
+  caseId        String    @map("case_id") @db.Uuid
+  kind          String
+  seq           Int       @db.SmallInt
+  dueOn         DateTime  @map("due_on") @db.Date
+  doneOn        DateTime? @map("done_on") @db.Date
+  appointmentId String?   @map("appointment_id") @db.Uuid
+  rtwCase       RtwCase   @relation(fields: [caseId], references: [id])
+
+  @@id([caseId, kind, seq])
+  @@map("rtw_milestones")
+  @@schema("clinical_core")
+}
+
+/// #6 Retainer anual de Crisis y Duelo (25 UF, 2 contenciones incluidas).
+model CrisisRetainer {
+  id                    String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String             @map("organization_id") @db.Uuid
+  validFrom             DateTime           @map("valid_from") @db.Date
+  validUntil            DateTime           @map("valid_until") @db.Date
+  feeUf                 Decimal            @default(25) @map("fee_uf") @db.Decimal(6, 2)
+  includedInterventions Int                @default(2) @map("included_interventions") @db.SmallInt
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy             String?            @map("created_by") @db.Uuid
+  activations           CrisisActivation[]
+
+  @@map("crisis_retainers")
+  @@schema("clinical_core")
+}
+
+model CrisisActivation {
+  id                 String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String          @map("organization_id") @db.Uuid
+  retainerId         String?         @map("retainer_id") @db.Uuid
+  kind               String
+  eventType          String          @map("event_type")
+  sites              String[]        @default([])
+  summary            String
+  requestedAt        DateTime        @default(now()) @map("requested_at") @db.Timestamptz(6)
+  requestedBy        String?         @map("requested_by") @db.Uuid
+  slaDueAt           DateTime        @map("sla_due_at") @db.Timestamptz(6)
+  firstResponseAt    DateTime?       @map("first_response_at") @db.Timestamptz(6)
+  leadPractitionerId String?         @map("lead_practitioner_id") @db.Uuid
+  closedAt           DateTime?       @map("closed_at") @db.Timestamptz(6)
+  followupDueOn      DateTime?       @map("followup_due_on") @db.Date
+  followupDoneOn     DateTime?       @map("followup_done_on") @db.Date
+  billableUf         Decimal?        @map("billable_uf") @db.Decimal(6, 2)
+  billingNote        String          @default("") @map("billing_note")
+  slaIncidentLogged  Boolean         @default(false) @map("sla_incident_logged")
+  /// INCLUIDA_RETAINER, TARIFA_FIJA o POR_COTIZAR (solo despliegue a medida).
+  pricingStatus      String          @default("TARIFA_FIJA") @map("pricing_status")
+  customReason       String?         @map("custom_reason")
+  retainer           CrisisRetainer? @relation(fields: [retainerId], references: [id])
+
+  @@map("crisis_activations")
+  @@schema("clinical_core")
+}
+
+/// #3 Contrato institucional (UnACh / CALA): Plan Base o Combo.
+model InstitutionalContract {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String   @map("organization_id") @db.Uuid
+  kind             String
+  annualClp        Int      @map("annual_clp")
+  installments     Int      @default(12) @db.SmallInt
+  bagPublicNumber  Int?     @map("bag_public_number")
+  rtwCasesIncluded Int      @default(0) @map("rtw_cases_included") @db.SmallInt
+  crisisRetainerId String?  @map("crisis_retainer_id") @db.Uuid
+  validFrom        DateTime @map("valid_from") @db.Date
+  validUntil       DateTime @map("valid_until") @db.Date
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy        String?  @map("created_by") @db.Uuid
+
+  @@map("institutional_contracts")
+  @@schema("billing")
+}
+
+// =============================================================================
+// Migración 0900: ciclo mensual de liquidación y pago a profesionales
+// =============================================================================
+
+/// Liquidación mensual por profesional. OPEN → CLOSED → NOTICE_SENT →
+/// INVOICE_RECEIVED → PAID_BATCH_1 / PAID_BATCH_2, o ROLLED_OVER.
+model MonthlySettlement {
+  id                     String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  settlementNo           BigInt     @unique @map("settlement_no")
+  practitionerId         String     @map("practitioner_id") @db.Uuid
+  period                 DateTime   @db.Date
+  status                 String     @default("OPEN")
+  sessionsCompleted      Int        @default(0) @map("sessions_completed")
+  sessionsNoShow         Int        @default(0) @map("sessions_no_show")
+  groupInstallments      Int        @default(0) @map("group_installments")
+  totalAtencionesClp     BigInt     @map("total_atenciones_clp")
+  meritLevel             MeritLevel @map("merit_level")
+  tierPct                Decimal    @map("tier_pct") @db.Decimal(5, 2)
+  descuentoPlataformaClp BigInt     @map("descuento_plataforma_clp")
+  montoBrutoBoletaClp    BigInt     @map("monto_bruto_boleta_clp")
+  taxRegime              TaxRegime  @map("tax_regime")
+  retentionPct           Decimal    @map("retention_pct") @db.Decimal(5, 2)
+  retencionSiiClp        BigInt     @map("retencion_sii_clp")
+  liquidoAPagarClp       BigInt     @map("liquido_a_pagar_clp")
+  glosa                  String?
+  closedAt               DateTime?  @map("closed_at") @db.Timestamptz(6)
+  noticeSentAt           DateTime?  @map("notice_sent_at") @db.Timestamptz(6)
+  noticeEmailAt          DateTime?  @map("notice_email_at") @db.Timestamptz(6)
+  invoiceId              String?    @map("invoice_id") @db.Uuid
+  payoutBatchId          String?    @map("payout_batch_id") @db.Uuid
+  rolledOverAt           DateTime?  @map("rolled_over_at") @db.Timestamptz(6)
+  updatedAt              DateTime   @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([practitionerId, period])
+  @@map("monthly_settlements")
+  @@schema("clinical_core")
+}
+
+/// Nómina de pago (1: día 5; 2: día 10; o día hábil bancario siguiente).
+model PayoutBatch {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  period          DateTime  @db.Date
+  batchNo         Int       @map("batch_no") @db.SmallInt
+  payOn           DateTime  @map("pay_on") @db.Date
+  settlements     Int
+  totalLiquidoClp BigInt    @map("total_liquido_clp")
+  generatedAt     DateTime  @default(now()) @map("generated_at") @db.Timestamptz(6)
+  exportedAt      DateTime? @map("exported_at") @db.Timestamptz(6)
+  exportedBy      String?   @map("exported_by") @db.Uuid
+
+  @@unique([period, batchNo])
+  @@map("payout_batches")
+  @@schema("clinical_core")
+}
+
+/// Avisos dentro del portal clínico para el profesional.
+model PractitionerNotification {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  practitionerId String    @map("practitioner_id") @db.Uuid
+  kind           String
+  title          String
+  body           String
+  link           String?
+  refId          String?   @map("ref_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt         DateTime? @map("read_at") @db.Timestamptz(6)
+
+  @@map("practitioner_notifications")
+  @@schema("clinical_core")
+}
+
+/// Cuenta bancaria de pago del profesional (número cifrado AES-256-GCM).
+model SpecialistPayoutAccount {
+  practitionerId   String   @id @map("practitioner_id") @db.Uuid
+  holderName       String   @map("holder_name")
+  holderRut        String   @map("holder_rut")
+  bankName         String   @map("bank_name")
+  accountType      String   @map("account_type")
+  accountNumberEnc Bytes    @map("account_number_enc")
+  accountLast4     String   @map("account_last4") @db.Char(4)
+  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("specialist_payout_accounts")
+  @@schema("billing")
+}

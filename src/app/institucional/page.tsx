@@ -1,0 +1,53 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Card, CardDescription, CardTitle } from "@/shared/ui/card";
+import { Badge } from "@/shared/ui/badge";
+import { can } from "@/lib/security/rbac";
+import { getSession } from "@/modules/identity/infrastructure/next-session";
+import { mySchools } from "@/modules/education/application/school-service";
+import { segmentLabel } from "@/modules/education/domain/school";
+
+export const metadata: Metadata = { title: "Portal institucional" };
+
+export default async function InstitucionalPage() {
+  const s = await getSession();
+  if (!s) redirect("/ingresar?next=/institucional");
+  const ctx = { userId: s.sub, role: s.role };
+  const schools = can(s.role, "school.dashboard") ? await mySchools(ctx) : [];
+  if (s.role === "SCHOOL_COORD" && schools.length === 1) redirect(`/institucional/colegios/${schools[0]!.id}`);
+  const orgs = can(s.role, "org.idok.dashboard");
+
+  return (
+    <div className="space-y-6">
+      <h1 className="font-display text-3xl font-bold">Portal institucional</h1>
+      {can(s.role, "school.dashboard") && (
+        <Card>
+          <CardTitle>Colegios</CardTitle>
+          <CardDescription>Tamizaje agregado, CICO, protocolos y carpeta SEP. Este portal no da acceso a fichas clínicas.</CardDescription>
+          {schools.length === 0 ? <p className="mt-3">No tienes colegios asignados.</p> : (
+            <ul className="mt-4 divide-y divide-koinonos-border">
+              {schools.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                  <Link href={`/institucional/colegios/${c.id}`} className="font-semibold underline-offset-4 hover:underline">{c.name}</Link>
+                  <span className="flex flex-wrap gap-2 text-sm">
+                    <span>RBD {c.rbd}</span>
+                    <Badge>{segmentLabel[c.segment]}</Badge>
+                    {c.sep_funded && <Badge>SEP</Badge>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+      {orgs && (
+        <Card>
+          <CardTitle>Organizaciones</CardTitle>
+          <CardDescription>Encuestas IDOK-42 y bolsas de atención.</CardDescription>
+          <p className="mt-3"><Link href="/institucional/organizaciones" className="font-semibold underline">Ver organizaciones</Link></p>
+        </Card>
+      )}
+    </div>
+  );
+}

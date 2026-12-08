@@ -1,0 +1,62 @@
+{
+  "name": "koinonos-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "KOINONOS — Propósito Compartido. PWA de Salud Mental, MEV, Convivencia Escolar (MTSS) y Desarrollo Organizacional.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:db": "vitest run --project db",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:validate": "prisma validate",
+    "db:studio": "prisma studio",
+    "db:seed:demo": "node scripts/seed-demo.mjs",
+    "env:check": "node scripts/check-env.mjs",
+    "fhir:validate": "bash scripts/fhir-validate.sh"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@simplewebauthn/browser": "^14.0.0",
+    "@simplewebauthn/server": "^14.1.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "jose": "^6.3.0",
+    "livekit-client": "^2.26.2",
+    "livekit-server-sdk": "^2.20.1",
+    "next": "16.5.0",
+    "nodemailer": "^10.6.4",
+    "pg": "^8.16.0",
+    "qrcode": "^1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwind-merge": "^3.7.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "dotenv": "^17",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.0",
+    "prisma": "7.10.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "5.9.3",
+    "vitest": "^4"
+  }
+}

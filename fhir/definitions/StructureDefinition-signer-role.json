@@ -1,0 +1,54 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "signer-role",
+  "url": "https://koinonos.cl/fhir/StructureDefinition/signer-role",
+  "version": "1.0.0",
+  "name": "SignerRole",
+  "title": "Rol de quien firma el consentimiento",
+  "status": "active",
+  "publisher": "Koinonos",
+  "description": "Quién firmó el consentimiento: el propio paciente (PATIENT), su representante legal (LEGAL_REPRESENTATIVE) o asentimiento del menor (MINOR_ASSENT).",
+  "fhirVersion": "4.0.1",
+  "kind": "complex-type",
+  "abstract": false,
+  "context": [
+    {
+      "type": "element",
+      "expression": "Consent"
+    }
+  ],
+  "type": "Extension",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Extension",
+  "derivation": "constraint",
+  "differential": {
+    "element": [
+      {
+        "id": "Extension",
+        "path": "Extension",
+        "short": "Rol de quien firma el consentimiento",
+        "definition": "Quién firmó el consentimiento: el propio paciente (PATIENT), su representante legal (LEGAL_REPRESENTATIVE) o asentimiento del menor (MINOR_ASSENT).",
+        "max": "1"
+      },
+      {
+        "id": "Extension.extension",
+        "path": "Extension.extension",
+        "max": "0"
+      },
+      {
+        "id": "Extension.url",
+        "path": "Extension.url",
+        "fixedUri": "https://koinonos.cl/fhir/StructureDefinition/signer-role"
+      },
+      {
+        "id": "Extension.value[x]",
+        "path": "Extension.value[x]",
+        "min": 1,
+        "type": [
+          {
+            "code": "code"
+          }
+        ]
+      }
+    ]
+  }
+}

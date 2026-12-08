@@ -1,0 +1,62 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "content-sha256",
+  "url": "https://koinonos.cl/fhir/StructureDefinition/content-sha256",
+  "version": "1.0.0",
+  "name": "ContentSha256",
+  "title": "SHA-256 del contenido firmado",
+  "status": "active",
+  "publisher": "Koinonos",
+  "description": "Hash SHA-256 (hex, 64 caracteres) del contenido de la evolución o adenda firmada en la ficha clínica. Attachment.hash de R4 es SHA-1, por eso se informa aparte.",
+  "fhirVersion": "4.0.1",
+  "kind": "complex-type",
+  "abstract": false,
+  "context": [
+    {
+      "type": "element",
+      "expression": "DocumentReference"
+    }
+  ],
+  "type": "Extension",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Extension",
+  "derivation": "constraint",
+  "differential": {
+    "element": [
+      {
+        "id": "Extension",
+        "path": "Extension",
+        "short": "SHA-256 del contenido firmado",
+        "definition": "Hash SHA-256 (hex, 64 caracteres) del contenido de la evolución o adenda firmada en la ficha clínica. Attachment.hash de R4 es SHA-1, por eso se informa aparte.",
+        "max": "1"
+      },
+      {
+        "id": "Extension.extension",
+        "path": "Extension.extension",
+        "max": "0"
+      },
+      {
+        "id": "Extension.url",
+        "path": "Extension.url",
+        "fixedUri": "https://koinonos.cl/fhir/StructureDefinition/content-sha256"
+      },
+      {
+        "id": "Extension.value[x]",
+        "path": "Extension.value[x]",
+        "min": 1,
+        "type": [
+          {
+            "code": "string"
+          }
+        ],
+        "constraint": [
+          {
+            "key": "kns-sha256",
+            "severity": "error",
+            "human": "Debe ser un SHA-256 en hexadecimal (64 caracteres).",
+            "expression": "matches('^[0-9a-f]{64}$')"
+          }
+        ]
+      }
+    ]
+  }
+}

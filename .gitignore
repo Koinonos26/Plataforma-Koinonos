@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+.env
+.env.*
+!.env.example
+src/generated
+*.tsbuildinfo
+next-env.d.ts
+coverage
+
+# Validador HL7 FHIR (descarga y reportes)
+.fhir-validator/

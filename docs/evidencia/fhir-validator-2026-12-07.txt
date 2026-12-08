@@ -1,0 +1,169 @@
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=38859 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+FHIR Validation tool Version 7.0.9 (Git# 9fbe4d18dbb8). Built 2026-12-03T04:12:55.30Z (4 days old)
+  Java:   21.0.13.1 from /usr/lib/jvm/java-21-openjdk-amd64 on amd64 (64bit). 6144MB available
+  Paths:  Current = /home/user/koinonos, Package Cache = /root/.fhir/packages
+  Params: /home/user/koinonos/.fhir-validator/samples/Condition-44444444-4444-4444-8444-444444444444.json /home/user/koinonos/.fhir-validator/samples/Consent-77777777-7777-4777-8777-777777777777.json /home/user/koinonos/.fhir-validator/samples/DocumentReference-88888888-8888-4888-8888-888888888888.json /home/user/koinonos/.fhir-validator/samples/DocumentReference-99999999-9999-4999-8999-999999999999.json /home/user/koinonos/.fhir-validator/samples/Encounter-33333333-3333-4333-8333-333333333333.json /home/user/koinonos/.fhir-validator/samples/MedicationRequest-66666666-6666-4666-8666-666666666666.json /home/user/koinonos/.fhir-validator/samples/MedicationRequest-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.json /home/user/koinonos/.fhir-validator/samples/Observation-55555555-5555-4555-8555-555555555555.json /home/user/koinonos/.fhir-validator/samples/Patient-11111111-1111-4111-8111-111111111111.json /home/user/koinonos/.fhir-validator/samples/Practitioner-22222222-2222-4222-8222-222222222222.json /home/user/koinonos/.fhir-validator/samples/bundle.json -version 4.0.1 -ig hl7.fhir.cl.clcore#1.9.4 -ig /home/user/koinonos/fhir/definitions -tx n/a
+  Locale: United States/US
+  Jurisdiction: United States of America
+Loading
+  Loading FHIR v4.0.1 from hl7.fhir.r4.core#4.0.1
+  Load hl7.terminology.r4#6.2.0 - 4066 resources (00:10.066)
+  Load hl7.fhir.uv.extensions.r4#5.2.0 - 855 resources (00:00.695)
+  Loaded FHIR - 14919 resources (00:00.000)
+  Terminology Cache at /tmp/default-tx-cache/r4
+  Terminology server null - Version n/a: No Terminology Server (00:00.004)
+Error fetching https://packages2.fhir.org/packages/hl7.terminology: Unexpected response code for CONNECT: 403
+Failed to determine latest version of package hl7.terminology from server: https://packages2.fhir.org/packages
+Error fetching https://packages.fhir.org/hl7.terminology: Unexpected response code for CONNECT: 403
+Failed to determine latest version of package hl7.terminology from server: https://packages.fhir.org
+Failed to determine latest version of package hl7.terminology from server: build.fhir.org
+Latest version of package hl7.terminology found locally is 7.0.1 - using that
+  Load hl7.terminology#7.0.1 - 4066 resources (00:20.000)
+Error fetching https://packages2.fhir.org/packages/hl7.fhir.uv.extensions: Unexpected response code for CONNECT: 403
+Failed to determine latest version of package hl7.fhir.uv.extensions from server: https://packages2.fhir.org/packages
+Error fetching https://packages.fhir.org/hl7.fhir.uv.extensions: Unexpected response code for CONNECT: 403
+Failed to determine latest version of package hl7.fhir.uv.extensions from server: https://packages.fhir.org
+Failed to determine latest version of package hl7.fhir.uv.extensions from server: build.fhir.org
+Latest version of package hl7.fhir.uv.extensions found locally is 5.3.0-ballot-tc1 - using that
+  Load hl7.fhir.uv.extensions#5.3.0-ballot-tc1 - 823 resources (00:10.392)
+  Load hl7.terminology.r4#6.5.0 - 0 resources (00:00.035)
+  Load hl7.fhir.uv.extensions.r4#5.2.0 - 0 resources (00:00.018)
+  Load hl7.terminology.r4#6.1.0 - 0 resources (00:00.049)
+  Load hl7.fhir.uv.extensions.r4#5.1.0 - 0 resources (00:00.012)
+  Load hl7.fhir.cl.minsal.eis#0.1.0 - 99 resources (00:00.003)
+  Load hl7.fhir.cl.clcore#1.9.4 - 74 resources (00:00.003)
+  Load /home/user/koinonos/fhir/definitions - 2 resources (00:00.008)
+  Package Summary: [hl7.fhir.r4.core#4.0.1, hl7.fhir.xver-extensions#0.1.0, hl7.terminology.r4#7.0.1, hl7.fhir.uv.extensions.r4#5.3.0-ballot-tc1, hl7.terminology#7.0.1, hl7.fhir.uv.extensions#5.3.0-ballot-tc1, hl7.fhir.cl.minsal.eis#0.1.0, hl7.fhir.cl.clcore#1.9.4]
+  Get set... 
+  ...go! (00:01.101)
+Cached new session. Cache size = 1
+Sources to validate: /home/user/koinonos/.fhir-validator/samples/Condition-44444444-4444-4444-8444-444444444444.json/home/user/koinonos/.fhir-validator/samples/Consent-77777777-7777-4777-8777-777777777777.json/home/user/koinonos/.fhir-validator/samples/DocumentReference-88888888-8888-4888-8888-888888888888.json/home/user/koinonos/.fhir-validator/samples/DocumentReference-99999999-9999-4999-8999-999999999999.json/home/user/koinonos/.fhir-validator/samples/Encounter-33333333-3333-4333-8333-333333333333.json/home/user/koinonos/.fhir-validator/samples/MedicationRequest-66666666-6666-4666-8666-666666666666.json/home/user/koinonos/.fhir-validator/samples/MedicationRequest-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.json/home/user/koinonos/.fhir-validator/samples/Observation-55555555-5555-4555-8555-555555555555.json/home/user/koinonos/.fhir-validator/samples/Patient-11111111-1111-4111-8111-111111111111.json/home/user/koinonos/.fhir-validator/samples/Practitioner-22222222-2222-4222-8222-222222222222.json/home/user/koinonos/.fhir-validator/samples/bundle.json
+Validating
+  Validate /home/user/koinonos/.fhir-validator/samples/Condition-44444444-4444-4444-8444-444444444444.json
+ 00:00.201
+  Validate /home/user/koinonos/.fhir-validator/samples/Consent-77777777-7777-4777-8777-777777777777.json
+ 00:00.427
+  Validate /home/user/koinonos/.fhir-validator/samples/DocumentReference-88888888-8888-4888-8888-888888888888.json
+ 00:00.038
+  Validate /home/user/koinonos/.fhir-validator/samples/DocumentReference-99999999-9999-4999-8999-999999999999.json
+ 00:00.028
+  Validate /home/user/koinonos/.fhir-validator/samples/Encounter-33333333-3333-4333-8333-333333333333.json
+ 00:00.040
+  Validate /home/user/koinonos/.fhir-validator/samples/MedicationRequest-66666666-6666-4666-8666-666666666666.json
+ 00:00.022
+  Validate /home/user/koinonos/.fhir-validator/samples/MedicationRequest-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.json
+ 00:00.029
+  Validate /home/user/koinonos/.fhir-validator/samples/Observation-55555555-5555-4555-8555-555555555555.json
+ 00:00.050
+  Validate /home/user/koinonos/.fhir-validator/samples/Patient-11111111-1111-4111-8111-111111111111.json
+ 00:00.103
+  Validate /home/user/koinonos/.fhir-validator/samples/Practitioner-22222222-2222-4222-8222-222222222222.json
+ 00:00.031
+  Validate /home/user/koinonos/.fhir-validator/samples/bundle.json
+ 00:00.097
+Done. Times: Loading: 00:42.470, validation: 00:01.072 (#11). Memory = 843Mb
+
+-- /home/user/koinonos/.fhir-validator/samples/Condition-44444444-4444-4444-8444-444444444444.json -------------------------------------------------------------------------------------------------------
+Success: 0 errors, 1 warnings, 0 notes
+  Warning @ Condition (line 1, col2): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Base FHIR Standard
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- /home/user/koinonos/.fhir-validator/samples/Consent-77777777-7777-4777-8777-777777777777.json -----------------------------------------------------------------------------------------------------
+Success: 0 errors, 2 warnings, 1 notes
+  Information @ Consent.category[0] (line 15, col6): Could not confirm that the codes provided are from the extensible value set http://hl7.org/fhir/ValueSet/consent-category|4.0.1 because there is no terminology service, validating against Base FHIR Standard
+  Warning @ Consent.policyRule (line 30, col4): None of the codings provided are in the value set 'Consent PolicyRule Codes' (http://hl7.org/fhir/ValueSet/consent-policy|4.0.1), and a coding SHALL come from this value set unless it has no suitable code (note that the validator cannot judge what is suitable) (codes = http://terminology.hl7.org/CodeSystem/v3-ActCode#OPTIN), validating against Base FHIR Standard
+  Warning @ Consent (line 1, col2): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Base FHIR Standard
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- /home/user/koinonos/.fhir-validator/samples/DocumentReference-88888888-8888-4888-8888-888888888888.json ---------------------------------------------------------------------------------------------------------------
+Success: 0 errors, 2 warnings, 1 notes
+  Information @ DocumentReference.content[0].attachment.contentType (line 30, col51): The value provided ('text/plain; charset=utf-8') could not be validated in the absence of a terminology server, validating against Base FHIR Standard
+  Warning @ DocumentReference.content[0].attachment.language (line 31, col28): The System URI could not be determined for the code 'es-CL' in the ValueSet 'http://hl7.org/fhir/ValueSet/languages|4.0.1': a definition for the CodeSystem 'urn:ietf:bcp:47' it includes could not be found, validating against Base FHIR Standard
+  Warning @ DocumentReference (line 1, col2): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Base FHIR Standard
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- /home/user/koinonos/.fhir-validator/samples/DocumentReference-99999999-9999-4999-8999-999999999999.json ---------------------------------------------------------------------------------------------------------------
+Success: 0 errors, 2 warnings, 1 notes
+  Information @ DocumentReference.content[0].attachment.contentType (line 30, col51): The value provided ('text/plain; charset=utf-8') could not be validated in the absence of a terminology server, validating against Base FHIR Standard
+  Warning @ DocumentReference.content[0].attachment.language (line 31, col28): The System URI could not be determined for the code 'es-CL' in the ValueSet 'http://hl7.org/fhir/ValueSet/languages|4.0.1': a definition for the CodeSystem 'urn:ietf:bcp:47' it includes could not be found, validating against Base FHIR Standard
+  Warning @ DocumentReference (line 1, col2): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Base FHIR Standard
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- /home/user/koinonos/.fhir-validator/samples/Encounter-33333333-3333-4333-8333-333333333333.json -------------------------------------------------------------------------------------------------------
+Success: 0 errors, 1 warnings, 0 notes
+  Warning @ Encounter (line 1, col2): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Base FHIR Standard
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- /home/user/koinonos/.fhir-validator/samples/MedicationRequest-66666666-6666-4666-8666-666666666666.json ---------------------------------------------------------------------------------------------------------------
+Success: 0 errors, 1 warnings, 0 notes
+  Warning @ MedicationRequest (line 1, col2): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Base FHIR Standard
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- /home/user/koinonos/.fhir-validator/samples/MedicationRequest-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.json ---------------------------------------------------------------------------------------------------------------
+Success: 0 errors, 1 warnings, 0 notes
+  Warning @ MedicationRequest (line 1, col2): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Base FHIR Standard
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- /home/user/koinonos/.fhir-validator/samples/Observation-55555555-5555-4555-8555-555555555555.json ---------------------------------------------------------------------------------------------------------
+Success: 0 errors, 4 warnings, 0 notes
+  Warning @ Observation.value.ofType(Quantity) (line 31, col4): Unable to validate code '{score}' in system 'http://unitsofmeasure.org' because the validator is running without terminology services, validating against Base FHIR Standard
+  Warning @ Observation.value.ofType(Quantity) (line 31, col4): UCUM Codes that contain human readable annotations like {score} can be misleading (e.g. they are ignored when comparing units). Best Practice is not to depend on annotations in the UCUM code, so this usage should be checked, validating against Base FHIR Standard
+  Warning @ Observation (line 1, col2): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Base FHIR Standard
+  Warning @ Observation (line 1, col2): Best Practice Recommendation: In general, all observations should have a performer
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- /home/user/koinonos/.fhir-validator/samples/Patient-11111111-1111-4111-8111-111111111111.json -----------------------------------------------------------------------------------------------------
+Success: 0 errors, 5 warnings, 3 notes
+  Information @ Patient.identifier[0].type.coding[0].display (line 12, col8): There are no valid display names found for the code https://hl7chile.cl/fhir/ig/clcore/CodeSystem/CSCodigoDNI#NNCHL for language(s) 'en'. The display is 'Chile' which is a valid display for the default language, validating against Base FHIR Standard
+  Warning @ Patient.identifier[0].type (line 12, col8): None of the codings provided are in the value set 'IdentifierType' (http://hl7.org/fhir/ValueSet/identifier-type|4.0.1), and a coding SHALL come from this value set unless it has no suitable code (note that the validator cannot judge what is suitable) (codes = https://hl7chile.cl/fhir/ig/clcore/CodeSystem/CSCodigoDNI#NNCHL), validating against Base FHIR Standard
+  Warning @ Patient.identifier[0].type.extension[0].value.ofType(CodeableConcept).coding[0].system (line 16, col14): A definition for CodeSystem 'urn:iso:std:iso:3166' could not be found, so the code cannot be validated, validating against Base FHIR Standard
+  Information @ Patient.address[0].city.extension[0].value.ofType(CodeableConcept).coding[0].display (line 69, col14): There are no valid display names found for the code https://hl7chile.cl/fhir/ig/clcore/CodeSystem/CSCodComunasCL#13120 for language(s) 'en'. The display is 'ￃﾑuￃﾑoa' which is a valid display for the default language, validating against Base FHIR Standard
+  Information @ Patient.address[0].state.extension[0].value.ofType(CodeableConcept).coding[0].display (line 86, col14): There are no valid display names found for the code https://hl7chile.cl/fhir/ig/clcore/CodeSystem/CSCodRegionCL#13 for language(s) 'en'. The display is 'Metropolitana de Santiago' which is a valid display for the default language, validating against Base FHIR Standard
+  Warning @ Patient.address[0].country.extension[0].value.ofType(CodeableConcept).coding[0].system (line 103, col14): A definition for CodeSystem 'urn:iso:std:iso:3166' could not be found, so the code cannot be validated, validating against Base FHIR Standard
+  Warning @ Patient.communication[0].language.coding[0].system (line 119, col8): A definition for CodeSystem 'urn:ietf:bcp:47' could not be found, so the code cannot be validated, validating against Base FHIR Standard
+  Warning @ Patient (line 1, col2): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Base FHIR Standard
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- /home/user/koinonos/.fhir-validator/samples/Practitioner-22222222-2222-4222-8222-222222222222.json ----------------------------------------------------------------------------------------------------------
+Success: 0 errors, 1 warnings, 3 notes
+  Information @ Practitioner.identifier[0].type.coding[0].display (line 12, col8): There are no valid display names found for the code https://hl7chile.cl/fhir/ig/clcore/CodeSystem/CSTipoIdentificador#01 for language(s) 'en'. The display is 'RUN' which is a valid display for the default language, validating against Base FHIR Standard
+  Information @ Practitioner.identifier[1].type.coding[0].display (line 26, col8): There are no valid display names found for the code https://hl7chile.cl/fhir/ig/clcore/CodeSystem/CSTipoIdentificador#13 for language(s) 'en'. The display is 'RNPI' which is a valid display for the default language, validating against Base FHIR Standard
+  Warning @ Practitioner (line 1, col2): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Base FHIR Standard
+  Information @ Practitioner.qualification[0] (line 59, col6): This element does not match any known slice defined in the profile https://hl7chile.cl/fhir/ig/clcore/StructureDefinition/CorePrestadorCl|1.9.4 (this may not be a problem, but you should check that it's not intended to match a slice), validating against Guￃﾭa de Implementaciￃﾳn ''cl core'' FHIR R4, (Versiￃﾳn Evolutiva) v1.9.4
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- /home/user/koinonos/.fhir-validator/samples/bundle.json ---------------------------------------------------------------
+Success: 0 errors, 20 warnings, 9 notes
+  Information @ Bundle.entry[0].resource/*Patient/11111111-1111-4111-8111-111111111111*/.identifier[0].type.coding[0].display (line 23, col14): There are no valid display names found for the code https://hl7chile.cl/fhir/ig/clcore/CodeSystem/CSCodigoDNI#NNCHL for language(s) 'en'. The display is 'Chile' which is a valid display for the default language, validating against Base FHIR Standard
+  Warning @ Bundle.entry[0].resource/*Patient/11111111-1111-4111-8111-111111111111*/.identifier[0].type (line 23, col14): None of the codings provided are in the value set 'IdentifierType' (http://hl7.org/fhir/ValueSet/identifier-type|4.0.1), and a coding SHALL come from this value set unless it has no suitable code (note that the validator cannot judge what is suitable) (codes = https://hl7chile.cl/fhir/ig/clcore/CodeSystem/CSCodigoDNI#NNCHL), validating against Base FHIR Standard
+  Warning @ Bundle.entry[0].resource/*Patient/11111111-1111-4111-8111-111111111111*/.identifier[0].type.extension[0].value.ofType(CodeableConcept).coding[0].system (line 27, col20): A definition for CodeSystem 'urn:iso:std:iso:3166' could not be found, so the code cannot be validated, validating against Base FHIR Standard
+  Information @ Bundle.entry[0].resource/*Patient/11111111-1111-4111-8111-111111111111*/.address[0].city.extension[0].value.ofType(CodeableConcept).coding[0].display (line 80, col20): There are no valid display names found for the code https://hl7chile.cl/fhir/ig/clcore/CodeSystem/CSCodComunasCL#13120 for language(s) 'en'. The display is 'ￃﾑuￃﾑoa' which is a valid display for the default language, validating against Base FHIR Standard
+  Information @ Bundle.entry[0].resource/*Patient/11111111-1111-4111-8111-111111111111*/.address[0].state.extension[0].value.ofType(CodeableConcept).coding[0].display (line 97, col20): There are no valid display names found for the code https://hl7chile.cl/fhir/ig/clcore/CodeSystem/CSCodRegionCL#13 for language(s) 'en'. The display is 'Metropolitana de Santiago' which is a valid display for the default language, validating against Base FHIR Standard
+  Warning @ Bundle.entry[0].resource/*Patient/11111111-1111-4111-8111-111111111111*/.address[0].country.extension[0].value.ofType(CodeableConcept).coding[0].system (line 114, col20): A definition for CodeSystem 'urn:iso:std:iso:3166' could not be found, so the code cannot be validated, validating against Base FHIR Standard
+  Warning @ Bundle.entry[0].resource/*Patient/11111111-1111-4111-8111-111111111111*/.communication[0].language.coding[0].system (line 130, col14): A definition for CodeSystem 'urn:ietf:bcp:47' could not be found, so the code cannot be validated, validating against Base FHIR Standard
+  Warning @ Bundle.entry[0].resource/*Patient/11111111-1111-4111-8111-111111111111*/ (line 12, col8): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Base FHIR Standard
+  Information @ Bundle.entry[1].resource/*Practitioner/22222222-2222-4222-8222-222222222222*/.identifier[0].type.coding[0].display (line 157, col14): There are no valid display names found for the code https://hl7chile.cl/fhir/ig/clcore/CodeSystem/CSTipoIdentificador#01 for language(s) 'en'. The display is 'RUN' which is a valid display for the default language, validating against Base FHIR Standard
+  Information @ Bundle.entry[1].resource/*Practitioner/22222222-2222-4222-8222-222222222222*/.identifier[1].type.coding[0].display (line 171, col14): There are no valid display names found for the code https://hl7chile.cl/fhir/ig/clcore/CodeSystem/CSTipoIdentificador#13 for language(s) 'en'. The display is 'RNPI' which is a valid display for the default language, validating against Base FHIR Standard
+  Warning @ Bundle.entry[1].resource/*Practitioner/22222222-2222-4222-8222-222222222222*/ (line 146, col8): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Base FHIR Standard
+  Information @ Bundle.entry[1].resource/*Practitioner/22222222-2222-4222-8222-222222222222*/.qualification[0] (line 204, col12): This element does not match any known slice defined in the profile https://hl7chile.cl/fhir/ig/clcore/StructureDefinition/CorePrestadorCl|1.9.4 (this may not be a problem, but you should check that it's not intended to match a slice), validating against Guￃﾭa de Implementaciￃﾳn ''cl core'' FHIR R4, (Versiￃﾳn Evolutiva) v1.9.4
+  Warning @ Bundle.entry[2].resource/*Encounter/33333333-3333-4333-8333-333333333333*/ (line 214, col8): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Guￃﾭa de Implementaciￃﾳn ''cl core'' FHIR R4, (Versiￃﾳn Evolutiva) v1.9.4
+  Warning @ Bundle.entry[3].resource/*Condition/44444444-4444-4444-8444-444444444444*/ (line 246, col8): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Guￃﾭa de Implementaciￃﾳn ''cl core'' FHIR R4, (Versiￃﾳn Evolutiva) v1.9.4
+  Warning @ Bundle.entry[4].resource/*Observation/55555555-5555-4555-8555-555555555555*/ (line 294, col8): Best Practice Recommendation: In general, all observations should have a performer
+  Warning @ Bundle.entry[4].resource/*Observation/55555555-5555-4555-8555-555555555555*/.value.ofType(Quantity) (line 324, col10): Unable to validate code '{score}' in system 'http://unitsofmeasure.org' because the validator is running without terminology services, validating against Guￃﾭa de Implementaciￃﾳn ''cl core'' FHIR R4, (Versiￃﾳn Evolutiva) v1.9.4
+  Warning @ Bundle.entry[4].resource/*Observation/55555555-5555-4555-8555-555555555555*/.value.ofType(Quantity) (line 324, col10): UCUM Codes that contain human readable annotations like {score} can be misleading (e.g. they are ignored when comparing units). Best Practice is not to depend on annotations in the UCUM code, so this usage should be checked, validating against Guￃﾭa de Implementaciￃﾳn ''cl core'' FHIR R4, (Versiￃﾳn Evolutiva) v1.9.4
+  Warning @ Bundle.entry[4].resource/*Observation/55555555-5555-4555-8555-555555555555*/ (line 294, col8): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Guￃﾭa de Implementaciￃﾳn ''cl core'' FHIR R4, (Versiￃﾳn Evolutiva) v1.9.4
+  Warning @ Bundle.entry[5].resource/*MedicationRequest/66666666-6666-4666-8666-666666666666*/ (line 334, col8): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Guￃﾭa de Implementaciￃﾳn ''cl core'' FHIR R4, (Versiￃﾳn Evolutiva) v1.9.4
+  Warning @ Bundle.entry[6].resource/*MedicationRequest/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa*/ (line 382, col8): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Guￃﾭa de Implementaciￃﾳn ''cl core'' FHIR R4, (Versiￃﾳn Evolutiva) v1.9.4
+  Information @ Bundle.entry[7].resource/*Consent/77777777-7777-4777-8777-777777777777*/.category[0] (line 452, col12): Could not confirm that the codes provided are from the extensible value set http://hl7.org/fhir/ValueSet/consent-category|4.0.1 because there is no terminology service, validating against Base FHIR Standard
+  Warning @ Bundle.entry[7].resource/*Consent/77777777-7777-4777-8777-777777777777*/.policyRule (line 467, col10): None of the codings provided are in the value set 'Consent PolicyRule Codes' (http://hl7.org/fhir/ValueSet/consent-policy|4.0.1), and a coding SHALL come from this value set unless it has no suitable code (note that the validator cannot judge what is suitable) (codes = http://terminology.hl7.org/CodeSystem/v3-ActCode#OPTIN), validating against Guￃﾭa de Implementaciￃﾳn ''cl core'' FHIR R4, (Versiￃﾳn Evolutiva) v1.9.4
+  Warning @ Bundle.entry[7].resource/*Consent/77777777-7777-4777-8777-777777777777*/ (line 438, col8): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Guￃﾭa de Implementaciￃﾳn ''cl core'' FHIR R4, (Versiￃﾳn Evolutiva) v1.9.4
+  Information @ Bundle.entry[8].resource/*DocumentReference/88888888-8888-4888-8888-888888888888*/.content[0].attachment.contentType (line 525, col57): The value provided ('text/plain; charset=utf-8') could not be validated in the absence of a terminology server, validating against Guￃﾭa de Implementaciￃﾳn ''cl core'' FHIR R4, (Versiￃﾳn Evolutiva) v1.9.4
+  Warning @ Bundle.entry[8].resource/*DocumentReference/88888888-8888-4888-8888-888888888888*/.content[0].attachment.language (line 526, col34): The System URI could not be determined for the code 'es-CL' in the ValueSet 'http://hl7.org/fhir/ValueSet/languages|4.0.1': a definition for the CodeSystem 'urn:ietf:bcp:47' it includes could not be found, validating against Guￃﾭa de Implementaciￃﾳn ''cl core'' FHIR R4, (Versiￃﾳn Evolutiva) v1.9.4
+  Warning @ Bundle.entry[8].resource/*DocumentReference/88888888-8888-4888-8888-888888888888*/ (line 496, col8): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Base FHIR Standard
+  Information @ Bundle.entry[9].resource/*DocumentReference/99999999-9999-4999-8999-999999999999*/.content[0].attachment.contentType (line 580, col57): The value provided ('text/plain; charset=utf-8') could not be validated in the absence of a terminology server, validating against Base FHIR Standard
+  Warning @ Bundle.entry[9].resource/*DocumentReference/99999999-9999-4999-8999-999999999999*/.content[0].attachment.language (line 581, col34): The System URI could not be determined for the code 'es-CL' in the ValueSet 'http://hl7.org/fhir/ValueSet/languages|4.0.1': a definition for the CodeSystem 'urn:ietf:bcp:47' it includes could not be found, validating against Base FHIR Standard
+  Warning @ Bundle.entry[9].resource/*DocumentReference/99999999-9999-4999-8999-999999999999*/ (line 551, col8): Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation), validating against Base FHIR Standard
+--------------------------------------------------------------------------------------------------------------------------
+
+Done. Times: Loading: 00:42.470, validation: 00:01.072 (#11). Max Memory = 6Gb
