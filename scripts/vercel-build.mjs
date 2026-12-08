@@ -65,7 +65,12 @@ function libpqCompat(url) {
 if (env.APP_ENV === "staging") {
   const secret = env.KOINONOS_STAGING_SECRET;
   const owner = env.MIGRATION_DATABASE_URL ?? env.POSTGRES_URL_NON_POOLING;
-  if (!minSecretOk(secret)) throw new Error("KOINONOS_STAGING_SECRET debe tener al menos 32 caracteres.");
+  if (!minSecretOk(secret)) {
+    const where = `entorno Vercel "${env.VERCEL_ENV ?? "?"}"`;
+    throw new Error(secret
+      ? `KOINONOS_STAGING_SECRET tiene ${secret.length} caracteres; necesita al menos 32 (${where}).`
+      : `KOINONOS_STAGING_SECRET no está definida para el ${where}. Agréguela en Settings → Environment Variables marcando ese entorno y vuelva a desplegar.`);
+  }
   if (!owner) throw new Error("Falta la conexión del dueño: conecte Supabase al proyecto o defina MIGRATION_DATABASE_URL.");
   const ownerUrl = libpqCompat(owner);
 
