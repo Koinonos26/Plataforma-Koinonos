@@ -197,7 +197,6 @@ export class AuthService {
   /** Inicia el enrolamiento TOTP: devuelve el secreto y un token que lo transporta firmado. */
   async startTotpEnrollment(
     source: { kind: "mfa_enroll"; token: string | undefined } | { kind: "session"; claims: AccessClaims },
-    accountLabel: string,
   ): Promise<{ enrollToken: string; secret: string; otpauth: string }> {
     let base: MfaChallenge;
     if (source.kind === "mfa_enroll") {
@@ -209,7 +208,7 @@ export class AuthService {
     }
     const secret = generateTotpSecret();
     const enrollToken = await signChallengeToken("mfa_enroll", { ...base, secret }, ENROLL_TTL);
-    return { enrollToken, secret, otpauth: otpauthUri(secret, accountLabel) };
+    return { enrollToken, secret, otpauth: otpauthUri(secret, base.name || "cuenta") };
   }
 
   /** Confirma el enrolamiento con el primer código y entrega la sesión con amr otp. */

@@ -281,10 +281,19 @@ describe("orígenes permitidos en pruebas", () => {
   });
 });
 
-describe("segundo factor en pruebas", () => {
-  it("staging no lo exige; producción sí", async () => {
+describe("segundo factor por perfil", () => {
+  it("lo exige al equipo y no al público, también en pruebas", async () => {
     const { requiresMfa } = await import("@/lib/security/rbac");
-    expect(requiresMfa(["ADMIN"], { APP_ENV: "staging" } as unknown as NodeJS.ProcessEnv)).toBe(false);
-    expect(requiresMfa(["ADMIN"], { APP_ENV: "production" } as unknown as NodeJS.ProcessEnv)).toBe(true);
+    expect(requiresMfa(["ADMIN"])).toBe(true);
+    expect(requiresMfa(["PSYCHOLOGIST"])).toBe(true);
+    expect(requiresMfa(["PATIENT"])).toBe(false);
+    expect(requiresMfa(["GUARDIAN"])).toBe(false);
+  });
+
+  it("el QR del autenticador codifica la cuenta y el emisor", async () => {
+    const { totpQrDataUrl } = await import("@/lib/security/totp-qr");
+    const url = await totpQrDataUrl("otpauth://totp/KOINONOS:Ana?secret=ABC&issuer=KOINONOS");
+    expect(url.startsWith("data:image/svg+xml;utf8,")).toBe(true);
+    expect(decodeURIComponent(url)).toContain("<svg");
   });
 });

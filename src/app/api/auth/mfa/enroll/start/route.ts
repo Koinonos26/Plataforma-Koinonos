@@ -3,6 +3,7 @@ import { authService } from "@/modules/identity/application/auth-service";
 import { HttpError, handler } from "@/modules/identity/infrastructure/next-session";
 import { COOKIE, cookieOptions } from "@/lib/security/cookies";
 import { verifyAccessToken } from "@/lib/security/jwt";
+import { totpQrDataUrl } from "@/lib/security/totp-qr";
 
 /**
  * Genera un secreto TOTP. Sirve en dos casos: durante el ingreso de un rol
@@ -14,9 +15,8 @@ export const POST = handler(async (req) => {
   if (!claims && !mfa) throw new HttpError(401, "UNAUTHENTICATED");
   const r = await authService().startTotpEnrollment(
     claims ? { kind: "session", claims } : { kind: "mfa_enroll", token: mfa },
-    claims?.name ?? "cuenta",
   );
-  const res = NextResponse.json({ secret: r.secret, otpauth: r.otpauth });
+  const res = NextResponse.json({ secret: r.secret, otpauth: r.otpauth, qr: await totpQrDataUrl(r.otpauth) });
   res.cookies.set(COOKIE.mfa, r.enrollToken, cookieOptions("mfa", 10 * 60));
   return res;
 });

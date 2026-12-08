@@ -10,7 +10,7 @@ run("emisión de sesión", () => {
   let h: Harness;
   beforeAll(async () => { h = await createHarness(); });
   afterAll(async () => { await h?.teardown(); });
-  it("emite sesión ADMIN con amr google en staging", async () => {
+  it("Google: el equipo pasa a activar su código y la sesión se emite con segundo factor", async () => {
     const uid = randomUUID();
     await h.admin.query("SELECT set_config('app.role','SYSTEM',false)");
     await h.admin.query(`INSERT INTO platform.users (id,email,password_hash,display_name,phone_e164,updated_at) VALUES ($1,$2,NULL,'Admin','+56900000000',now())`, [uid, `${uid}@g.cl`]);
@@ -22,8 +22,11 @@ run("emisión de sesión", () => {
     const { authService } = await import("@/modules/identity/application/auth-service");
     let err: unknown;
     try {
-      const r = await authService().afterPrimaryFactor(uid, ["ADMIN"], "Admin", [], ["google"], { ip: "1.2.3.4", userAgent: "ua" });
-      expect(r.kind).toBe("session");
+      const meta = { ip: "1.2.3.4", userAgent: "ua" };
+      const r = await authService().afterPrimaryFactor(uid, ["ADMIN"], "Admin", [], ["google"], meta);
+      expect(r.kind).toBe("mfa_enroll");
+      const s = await authService().issueSession(uid, ["ADMIN"], "Admin", ["google", "otp"], meta);
+      expect(s.claims.role).toBe("ADMIN");
     } catch (e) { err = e; console.error("ERROR:", e); }
     expect(err).toBeUndefined();
   });

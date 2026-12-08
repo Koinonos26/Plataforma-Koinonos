@@ -88,12 +88,11 @@ export function can(role: UserRole, permission: Permission): boolean {
 export const rolesWithoutMandatoryMfa: readonly UserRole[] = ["PATIENT", "GUARDIAN"];
 
 /**
- * Segundo factor obligatorio para todo rol que no sea paciente o apoderado.
- * Excepción decidida por Rodrigo (08-12): en el entorno de pruebas
- * (APP_ENV=staging) nadie usa segundo factor. Producción no cambia.
+ * Segundo factor obligatorio para todo rol que no sea paciente o apoderado,
+ * también en pruebas (decidido por Rodrigo, 08-12: el público entra solo con
+ * Google; profesionales y directivos, con Google y código de autenticador).
  */
-export function requiresMfa(roles: readonly UserRole[], env: NodeJS.ProcessEnv = process.env): boolean {
-  if (env.APP_ENV === "staging") return false;
+export function requiresMfa(roles: readonly UserRole[]): boolean {
   return roles.some((r) => !rolesWithoutMandatoryMfa.includes(r));
 }
 
