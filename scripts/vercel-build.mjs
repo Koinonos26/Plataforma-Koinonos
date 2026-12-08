@@ -104,8 +104,9 @@ if (env.APP_ENV === "staging") {
     const users = (await db.query("SELECT count(*)::int AS n FROM platform.users")).rows[0].n;
     // Con base vacía carga los datos demo; si ya existen, solo actualiza la clave
     // de los usuarios @demo.koinonos.cl (seed-demo.mjs se niega si hay usuarios reales).
-    const demoOnly = users > 0 && (await db.query("SELECT count(*)::int AS n FROM platform.users WHERE email NOT LIKE '%@demo.koinonos.cl'")).rows[0].n === 0;
-    if ((users === 0 || demoOnly) && env.SEED_DEMO_PASSWORD) {
+    const demoUsers = (await db.query("SELECT count(*)::int AS n FROM platform.users WHERE email LIKE '%@demo.koinonos.cl'")).rows[0].n;
+    console.log(`› Usuarios en la base: ${users} (demo: ${demoUsers}); SEED_DEMO_PASSWORD ${env.SEED_DEMO_PASSWORD ? `presente (${env.SEED_DEMO_PASSWORD.length} caracteres)` : "AUSENTE"}`);
+    if ((users === 0 || demoUsers > 0) && env.SEED_DEMO_PASSWORD) {
       console.log("› Datos de demostración");
       run("node", ["scripts/seed-demo.mjs"], { SEED_DATABASE_URL: ownerUrl });
     }

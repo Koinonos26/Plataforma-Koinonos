@@ -41,8 +41,6 @@ await db.connect();
 const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
 
 try {
-  const { real } = await one(`SELECT count(*)::int AS real FROM platform.users WHERE email NOT LIKE $1`, [`%@${DOMAIN}`]);
-  if (real > 0) throw new Error("La base tiene usuarios reales: el seed de demostración solo corre en una base vacía o de prueba.");
   const { demo } = await one(`SELECT count(*)::int AS demo FROM platform.users WHERE email LIKE $1`, [`%@${DOMAIN}`]);
   if (demo > 0) {
     // Los datos ya existen: solo se alinea la clave de los usuarios demo con
@@ -53,6 +51,8 @@ try {
     process.exit(0);
   }
 
+  const { real } = await one(`SELECT count(*)::int AS real FROM platform.users WHERE email NOT LIKE $1`, [`%@${DOMAIN}`]);
+  if (real > 0) throw new Error("La base tiene usuarios reales: el seed de demostración solo corre en una base vacía o de prueba.");
   await db.query("BEGIN");
   const hash = await hashPassword(password);
   async function user(local, name, role) {
