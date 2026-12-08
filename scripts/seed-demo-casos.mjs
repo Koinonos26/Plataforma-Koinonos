@@ -190,8 +190,8 @@ async function main() {
         for (const r of rows) {
           n++;
           await db.query(
-            `INSERT INTO clinical_core.appointments (patient_id, practitioner_id, care_plan_id, service_kind, modality, session_number, starts_at, ends_at, status, completed_at)
-             VALUES ($1, $2, $3, $4, 'ONLINE', $5, $6, $6::timestamptz + interval '45 minutes', $7::clinical_core."AppointmentStatus", CASE WHEN $7::text = 'COMPLETED' THEN $6::timestamptz + interval '45 minutes' END)
+            `INSERT INTO clinical_core.appointments (patient_id, practitioner_id, care_plan_id, service_kind, modality, session_number, starts_at, ends_at, status, completed_at, video_room_id)
+             VALUES ($1, $2, $3, $4, 'ONLINE', $5, $6, $6::timestamptz + interval '45 minutes', $7::clinical_core."AppointmentStatus", CASE WHEN $7::text = 'COMPLETED' THEN $6::timestamptz + interval '45 minutes' END, 'k-' || replace(gen_random_uuid()::text, '-', ''))
              ON CONFLICT DO NOTHING`, [patient.id, pro.id, planId, kind, n, r.starts, r.status]);
         }
       }

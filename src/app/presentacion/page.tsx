@@ -9,6 +9,8 @@ import { Alert } from "@/shared/ui/alert";
 import { DEMO_ACCOUNTS, ViewAsToken, findDemoUser, presentationEnabled } from "@/modules/identity/application/presentation";
 import { getSession } from "@/modules/identity/infrastructure/next-session";
 import { ViewAsButton } from "@/modules/identity/ui/view-as-button";
+import { DemoVideoCard } from "@/modules/identity/ui/demo-video-card";
+import { videoProvider } from "@/modules/telemedicine/infrastructure/livekit";
 import { COOKIE } from "@/lib/security/cookies";
 import { verifyChallengeToken } from "@/lib/security/jwt";
 
@@ -49,6 +51,14 @@ export default async function PresentacionPage() {
             </Card>
           </li>
         ))}
+        <li className="sm:col-span-2">
+          <Card>
+            <CardTitle>Videollamada de prueba</CardTitle>
+            <CardDescription>Sala de videoconsulta cifrada</CardDescription>
+            <p className="mt-2 text-sm">Crea una cita en línea que empieza ahora entre Ignacio Herrera y la psicóloga demo, para probar cámara, micrófono, chat y calidad de conexión.</p>
+            <DemoVideoCard videoReady={videoProvider().isConfigured()} />
+          </Card>
+        </li>
         <li>
           <Card className="h-full">
             <CardTitle>Público, sin cuenta</CardTitle>

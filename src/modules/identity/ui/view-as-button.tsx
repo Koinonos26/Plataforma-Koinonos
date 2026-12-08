@@ -4,7 +4,7 @@ import { api, messageFor } from "@/shared/lib/api";
 import { Button } from "@/shared/ui/button";
 
 /** Cambia de perfil en el modo presentación y navega al inicio de ese perfil. */
-export function ViewAsButton({ cuenta, children, variant = "primary" }: { cuenta: string; children: React.ReactNode; variant?: "primary" | "ghost" | "cta" }) {
+export function ViewAsButton({ cuenta, destino, children, variant = "primary" }: { cuenta: string; destino?: string; children: React.ReactNode; variant?: "primary" | "ghost" | "cta" }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -13,7 +13,7 @@ export function ViewAsButton({ cuenta, children, variant = "primary" }: { cuenta
         setBusy(true);
         setError(null);
         try {
-          const r = await api<{ next: string }>("/api/demo/ver-como", { body: { cuenta } });
+          const r = await api<{ next: string }>("/api/demo/ver-como", { body: { cuenta, destino } });
           window.location.assign(r.next);
         } catch (e) {
           setError(messageFor(e));

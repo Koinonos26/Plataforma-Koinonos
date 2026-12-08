@@ -41,6 +41,9 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
   { local: "admin", label: "Administración (demo)", area: "Administración", shows: "Operaciones, avisos, panel ejecutivo." },
 ];
 
+/** Pareja de la videollamada de prueba: Ignacio Herrera (caso de práctica) y la psicóloga demo. */
+export const DEMO_VIDEO = { patient: "caso-mejora", practitioner: "psicologa1" } as const;
+
 export const presentationEnabled = (env: NodeJS.ProcessEnv = process.env) => env.APP_ENV === "staging";
 
 export const ViewAsToken = z.object({

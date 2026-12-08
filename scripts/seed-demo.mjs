@@ -164,8 +164,8 @@ try {
       const past = starts.getTime() < Date.now();
       const status = past ? (slot % 7 === 0 ? "NO_SHOW" : "COMPLETED") : "SCHEDULED";
       const a = await one(
-        `INSERT INTO clinical_core.appointments (patient_id, practitioner_id, care_plan_id, service_kind, modality, session_number, starts_at, ends_at, status, completed_at)
-         VALUES ($1, $2, $7, $3, 'ONLINE', $4, $5, $5::timestamptz + interval '45 minutes', $6::clinical_core."AppointmentStatus", CASE WHEN $6::text = 'COMPLETED' THEN $5::timestamptz + interval '45 minutes' END)
+        `INSERT INTO clinical_core.appointments (patient_id, practitioner_id, care_plan_id, service_kind, modality, session_number, starts_at, ends_at, status, completed_at, video_room_id)
+         VALUES ($1, $2, $7, $3, 'ONLINE', $4, $5, $5::timestamptz + interval '45 minutes', $6::clinical_core."AppointmentStatus", CASE WHEN $6::text = 'COMPLETED' THEN $5::timestamptz + interval '45 minutes' END, 'k-' || replace(gen_random_uuid()::text, '-', ''))
          ON CONFLICT DO NOTHING RETURNING id`,
         [patient.id, pr.id, kinds[pr.profession], 1 + (slot % 8), starts, status, patient.planId ?? null]);
       if (a && status === "COMPLETED" && slot % 2 === 0) {

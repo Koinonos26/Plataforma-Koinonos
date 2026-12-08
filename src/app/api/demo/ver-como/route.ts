@@ -7,7 +7,8 @@ import { COOKIE, cookieOptions } from "@/lib/security/cookies";
 import { signChallengeToken, verifyChallengeToken } from "@/lib/security/jwt";
 import { homeByRole } from "@/lib/security/rbac";
 
-const Body = z.object({ cuenta: z.string().min(1).max(40) });
+// destino: solo la sala de video de una cita (videollamada de prueba).
+const Body = z.object({ cuenta: z.string().min(1).max(40), destino: z.string().regex(/^\/sala\/[0-9a-f-]{36}$/).optional() });
 
 /**
  * Modo presentación: entra como una cuenta de demostración, o vuelve a la
@@ -16,7 +17,7 @@ const Body = z.object({ cuenta: z.string().min(1).max(40) });
  */
 export const POST = handler(async (req) => {
   if (!presentationEnabled()) throw new HttpError(404, "NOT_FOUND");
-  const { cuenta } = Body.parse(await req.json());
+  const { cuenta, destino } = Body.parse(await req.json());
   const claims = await requireSession(req, { strict: true });
   let owner = await verifyChallengeToken("view_as", req.cookies.get(COOKIE.viewAs)?.value, ViewAsToken);
   if (!owner) {
@@ -36,7 +37,7 @@ export const POST = handler(async (req) => {
   if (!demo) throw new HttpError(404, "NOT_FOUND");
   // El segundo factor que validó el administrador cubre el recorrido.
   const s = await authService().issueSession(demo.userId, demo.roles, demo.name, owner.amr, meta);
-  const res = setSessionCookies(NextResponse.json({ ok: true, next: homeByRole[s.claims.role] }), s);
+  const res = setSessionCookies(NextResponse.json({ ok: true, next: destino ?? homeByRole[s.claims.role] }), s);
   res.cookies.set(COOKIE.viewAs, await signChallengeToken("view_as", owner, VIEW_AS_TTL), cookieOptions("viewAs", VIEW_AS_TTL));
   return res;
 });

@@ -77,6 +77,7 @@ export const errorText: Record<string, string> = {
   EMAIL_OR_RUT_IN_USE: "Ya existe una cuenta con ese correo o RUT. Prueba ingresando.",
   MFA_INVALID: "El código no es correcto. Revisa tu app autenticadora.",
   MFA_EXPIRED: "Pasó demasiado tiempo. Vuelve a ingresar tu contraseña.",
+  DEMO_SLOT_BUSY: "La paciente o el profesional de prueba ya tiene una hora en este momento. Intenta en unos minutos.",
   GOOGLE_SIGNUP_EXPIRED: "Pasó demasiado tiempo. Vuelve a hacer clic en \"Crear mi cuenta con Google\".",
   OTP_INVALID: "El código no es correcto.",
   OTP_EXPIRED: "El código venció. Pide uno nuevo.",
