@@ -45,7 +45,11 @@ try {
   if (real > 0) throw new Error("La base tiene usuarios reales: el seed de demostración solo corre en una base vacía o de prueba.");
   const { demo } = await one(`SELECT count(*)::int AS demo FROM platform.users WHERE email LIKE $1`, [`%@${DOMAIN}`]);
   if (demo > 0) {
-    console.log("Los datos de demostración ya existen. Nada que hacer.");
+    // Los datos ya existen: solo se alinea la clave de los usuarios demo con
+    // SEED_DEMO_PASSWORD, por si la variable cambió después del primer seed.
+    const r = await db.query(`UPDATE platform.users SET password_hash = $1, updated_at = now() WHERE email LIKE $2`,
+      [await hashPassword(password), `%@${DOMAIN}`]);
+    console.log(`Los datos de demostración ya existen. Clave actualizada en ${r.rowCount} usuarios demo.`);
     process.exit(0);
   }
 

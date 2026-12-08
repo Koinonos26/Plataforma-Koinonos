@@ -102,7 +102,10 @@ if (env.APP_ENV === "staging") {
       "SELECT rolname, rolbypassrls FROM pg_roles WHERE rolname = ANY($1) AND (rolbypassrls OR rolsuper)", [Object.values(DB_ROLES)]);
     if (check.rowCount > 0) throw new Error("Un usuario de la aplicación puede saltarse RLS: se detiene la compilación.");
     const users = (await db.query("SELECT count(*)::int AS n FROM platform.users")).rows[0].n;
-    if (users === 0 && env.SEED_DEMO_PASSWORD) {
+    // Con base vacía carga los datos demo; si ya existen, solo actualiza la clave
+    // de los usuarios @demo.koinonos.cl (seed-demo.mjs se niega si hay usuarios reales).
+    const demoOnly = users > 0 && (await db.query("SELECT count(*)::int AS n FROM platform.users WHERE email NOT LIKE '%@demo.koinonos.cl'")).rows[0].n === 0;
+    if ((users === 0 || demoOnly) && env.SEED_DEMO_PASSWORD) {
       console.log("› Datos de demostración");
       run("node", ["scripts/seed-demo.mjs"], { SEED_DATABASE_URL: ownerUrl });
     }
