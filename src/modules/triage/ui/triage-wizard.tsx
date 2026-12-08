@@ -248,7 +248,7 @@ function TriageResultView({ result, headingRef }: { result: TriageResult; headin
         <div className="mt-4">
           <DosCaminos {...result.paths} recommended={result.recommendedPlans}
             actionFor={(plan) => (
-              <Link className="k-btn k-btn-primary w-full" href={`/registro?plan=${plan}`}>Elegir {plan === "FONASA" ? "Plan Fonasa" : plan}</Link>
+              <Link className="k-btn k-btn-primary w-full" href={`/registro?plan=${plan}`}>Elegir {plan === "FONASA" ? "Plan Fonasa" : `plan ${plan}`}</Link>
             )} />
         </div>
       </section>

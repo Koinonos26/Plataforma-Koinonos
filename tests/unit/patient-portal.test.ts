@@ -191,3 +191,17 @@ describe("Portal ARCOP", () => {
     expect(arcopDueDate(now, 30).toISOString()).toBe("2027-01-06T12:00:00.000Z");
   });
 });
+
+describe("presentación de precios (diseño de decisión ético)", () => {
+  it("precio por sesión, ahorro y días restantes salen de la cotización real", async () => {
+    const { quotePlan, pricePerSessionClp, totalSavingsClp, daysLeft } = await import("@/modules/patient-portal/domain/quote");
+    const now = new Date("2026-12-08T12:00:00Z");
+    const q = quotePlan("S2", { d0: { date: new Date("2026-12-01T12:00:00Z"), alreadyCredited: false }, now });
+    expect(q.installments.reduce((a, b) => a + b, 0)).toBe(q.netPriceClp);
+    expect(pricePerSessionClp(q)).toBe(Math.round(q.netPriceClp / q.sessions));
+    expect(totalSavingsClp(q)).toBe(q.discountClp + q.d0CreditClp);
+    expect(q.listPriceClp - totalSavingsClp(q)).toBe(q.netPriceClp);
+    expect(daysLeft(q.d0.expiresAt!, now)).toBe(7);
+    expect(daysLeft(new Date("2026-12-01T00:00:00Z"), now)).toBe(0);
+  });
+});

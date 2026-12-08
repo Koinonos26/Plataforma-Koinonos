@@ -4,7 +4,7 @@ import { portalContext } from "@/modules/patient-portal/ui/portal-context";
 import { PatientSwitcher } from "@/modules/patient-portal/ui/patient-switcher";
 import { DosCaminos } from "@/modules/patient-portal/ui/dos-caminos";
 import { quoteForPatient } from "@/modules/patient-portal/application/patient-service";
-import { formatClp } from "@/modules/patient-portal/domain/quote";
+import { daysLeft, formatClp } from "@/modules/patient-portal/domain/quote";
 import { withRlsContext } from "@/lib/db/rls";
 import { d0Policy, plans, type PlanCode } from "@/config/koinonos.config";
 import { enabledGateways } from "@/modules/payments/application/payment-service";
@@ -64,11 +64,16 @@ export default async function PlanesPage({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-6">
       <PatientSwitcher patients={patients} current={patient.id} base="/portal/planes" />
-      <h1 className="font-display text-3xl font-bold">Dos caminos para empezar</h1>
+      <div>
+        <h1 className="font-display text-3xl font-bold">Dos caminos para empezar</h1>
+        <p className="mt-2 text-koinonos-primary/80">Elige según tu previsión. Todos los precios son totales y en pesos; si pagas en cuotas, no tienen interés.</p>
+      </div>
       {d0?.d0.expiresAt && (
-        <Alert tone="success" title="Tienes un abono D0 disponible">
-          Los {formatClp(d0Policy.creditAmountClp)} de tu sesión exploratoria se descuentan de cualquier plan que contrates hasta el{" "}
-          {d0.d0.expiresAt.toLocaleDateString("es-CL", { timeZone: "America/Santiago", day: "numeric", month: "long" })}.
+        <Alert tone="success" title={`Tu abono de ${formatClp(d0Policy.creditAmountClp)} está guardado hasta el ${d0.d0.expiresAt.toLocaleDateString("es-CL", { timeZone: "America/Santiago", day: "numeric", month: "long" })}`}>
+          {(() => {
+            const n = daysLeft(d0.d0.expiresAt);
+            return `${n === 1 ? "Queda 1 día" : `Quedan ${n} días`}. Si contratas un plan antes de esa fecha, el valor de tu sesión exploratoria se descuenta completo. Después ya no se puede aplicar.`;
+          })()}
         </Alert>
       )}
       {!triage && <Alert tone="info">Si haces el <a className="underline" href="/triaje">triaje</a>, te diremos qué plan se ajusta mejor a ti.</Alert>}
@@ -81,7 +86,7 @@ export default async function PlanesPage({ searchParams }: { searchParams: Promi
         quotes={byCode}
         actionFor={actionFor}
       />
-      <p className="text-sm text-koinonos-primary/70">Pagas en línea con Webpay, Bci Pagos, Khipu o, en los planes en cuotas, con cobro automático a tu tarjeta (Oneclick). Los precios incluyen las boletas exentas reembolsables.</p>
+      <p className="text-sm text-koinonos-primary/70">Pagas en línea con Webpay, Bci Pagos o Khipu. En los planes en cuotas puedes dejar el cobro automático a tu tarjeta (Oneclick). El total que ves es lo que pagas: no hay costos de inscripción y la suma de las cuotas es igual al total.</p>
     </div>
   );
 }

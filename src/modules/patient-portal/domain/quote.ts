@@ -103,3 +103,23 @@ export function quotePlan(plan: PlanCode, opts: { d0?: D0Status | null; now?: Da
 export function formatClp(v: number): string {
   return `$${Math.round(v).toLocaleString("es-CL")}`;
 }
+
+/**
+ * Cifras de presentación para la página de planes (diseño de decisión ético):
+ * precio por sesión, ahorro en pesos frente a pagar cada sesión a valor lista
+ * y días que quedan del abono D0. Solo derivan de la cotización real; no
+ * agregan descuentos ni plazos que no existan.
+ */
+export function pricePerSessionClp(q: Pick<PlanQuote, "netPriceClp" | "sessions">): number {
+  return q.sessions > 0 ? Math.round(q.netPriceClp / q.sessions) : q.netPriceClp;
+}
+
+/** Ahorro total en pesos: descuento sobre lista + abono D0. */
+export function totalSavingsClp(q: Pick<PlanQuote, "discountClp" | "d0CreditClp">): number {
+  return Math.max(0, q.discountClp) + Math.max(0, q.d0CreditClp);
+}
+
+/** Días calendario completos que quedan hasta el vencimiento (0 si ya venció). */
+export function daysLeft(expiresAt: Date, now: Date = new Date()): number {
+  return Math.max(0, Math.ceil((expiresAt.getTime() - now.getTime()) / DAY_MS));
+}
