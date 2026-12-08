@@ -9,15 +9,18 @@ import { PatientSwitcher } from "@/modules/patient-portal/ui/patient-switcher";
 import { consentStatus } from "@/modules/patient-portal/application/consent-service";
 import { bookingOptions, patientAppointments } from "@/modules/scheduling/application/agenda-service";
 import { openSmaSessions } from "@/modules/scheduling/application/sma-service";
-import { kindLabel, modalityLabel, statusLabel } from "@/modules/scheduling/domain/agenda";
+import { calendarState, calendarTone, kindLabel, modalityLabel, statusLabel } from "@/modules/scheduling/domain/agenda";
+import { WeekCalendar, type CalendarEvent } from "@/shared/ui/week-calendar";
+import { addDaysKey, isDayKey, mondayKey, santiagoKey } from "@/shared/lib/week";
 import { BookingWizard } from "@/modules/scheduling/ui/booking-wizard";
 import { PatientAppointmentActions } from "@/modules/scheduling/ui/patient-appointment-actions";
 import { ActionButton } from "@/modules/clinical/ui/action-button";
 
 export const metadata: Metadata = { title: "Mi agenda" };
 
-export default async function AgendaPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
-  const { ctx, patients, patient } = await portalContext((await searchParams).p);
+export default async function AgendaPage({ searchParams }: { searchParams: Promise<{ p?: string; semana?: string }> }) {
+  const sp = await searchParams;
+  const { ctx, patients, patient } = await portalContext(sp.p);
   if (!patient) return <Alert tone="info">Primero completa la ficha en <a className="underline" href="/portal">Mi camino</a>.</Alert>;
   const [appointments, options, consent, smas] = await Promise.all([
     patientAppointments(ctx, patient.id),
@@ -31,6 +34,15 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const smaPlan = options.plans.find((p) => p.credits.some((c) => c.kind === "MEV_GROUP_SMA" && c.left > 0));
   const enrolled = new Set(upcoming.map((a) => a.smaSessionId).filter(Boolean));
   const plain = JSON.parse(JSON.stringify(options)) as Parameters<typeof BookingWizard>[0]["options"];
+  // Semana visible: la pedida, o la de la próxima hora reservada, o la actual.
+  const week = mondayKey(isDayKey(sp.semana) ? sp.semana : santiagoKey(upcoming[0]?.startsAt ?? now));
+  const weekHref = (k: string) => `/portal/agenda?${patient.isSelf ? "" : `p=${patient.id}&`}semana=${k}`;
+  const events: CalendarEvent[] = appointments.map((a) => ({
+    id: a.id, startsAt: a.startsAt, endsAt: a.endsAt, title: kindLabel[a.serviceKind] ?? "Sesión",
+    detail: `${a.practitionerName} · ${modalityLabel[a.modality] ?? ""}`,
+    href: upcoming.includes(a) ? `#cita-${a.id}` : undefined,
+    tone: calendarTone(a.serviceKind, a.smaSessionId), state: calendarState(a.status),
+  }));
 
   return (
     <div className="space-y-6">
@@ -44,14 +56,24 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         </Alert>
       )}
 
+      <WeekCalendar
+        weekStart={week}
+        events={events}
+        now={now}
+        prevHref={weekHref(addDaysKey(week, -7))}
+        nextHref={weekHref(addDaysKey(week, 7))}
+        todayHref={weekHref(mondayKey(santiagoKey(now)))}
+        emptyText="No tienes horas esta semana."
+      />
+
       <Card>
         <CardTitle>Próximas horas</CardTitle>
         {upcoming.length === 0 ? <CardDescription>No tienes horas reservadas.</CardDescription> : (
           <ul className="mt-3 divide-y divide-koinonos-border">
             {upcoming.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+              <li key={a.id} id={`cita-${a.id}`} className="flex scroll-mt-32 flex-wrap items-start justify-between gap-3 py-3 target:bg-koinonos-tint-secondary/50">
                 <div>
-                  <p className="font-semibold capitalize">{fmtDateTime(a.startsAt)}</p>
+                  <p className="font-semibold first-letter:uppercase">{fmtDateTime(a.startsAt)}</p>
                   <p>{kindLabel[a.serviceKind]} · {modalityLabel[a.modality]} · sesión {a.sessionNumber}</p>
                   <p className="text-sm">{a.practitionerName}{a.practitionerRnpi ? ` · RNPI ${a.practitionerRnpi}` : ""}</p>
                 </div>
@@ -77,7 +99,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
               {smas.map((s) => (
                 <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div>
-                    <p className="font-semibold capitalize">{fmtDateTime(s.startsAt)} · {s.topic}</p>
+                    <p className="font-semibold first-letter:uppercase">{fmtDateTime(s.startsAt)} · {s.topic}</p>
                     <p className="text-sm">{s.practitionerName} · {s.seatsLeft} cupos disponibles</p>
                   </div>
                   {enrolled.has(s.id) ? <Badge>Inscrito</Badge> : s.seatsLeft > 0 ? (

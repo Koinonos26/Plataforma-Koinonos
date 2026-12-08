@@ -5,10 +5,10 @@ export const fmtDate = (d: Date | string | null | undefined) =>
   d ? new Date(d).toLocaleDateString("es-CL", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" }) : "—";
 
 export const fmtTime = (d: Date | string) =>
-  new Date(d).toLocaleTimeString("es-CL", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+  new Date(d).toLocaleTimeString("es-CL", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 export const fmtDateTime = (d: Date | string | null | undefined) =>
-  d ? new Date(d).toLocaleString("es-CL", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+  d ? new Date(d).toLocaleString("es-CL", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "—";
 
 export const fmtDay = (d: Date | string) =>
   new Date(d).toLocaleDateString("es-CL", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" });

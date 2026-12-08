@@ -30,7 +30,7 @@ export default async function DisponibilidadPage() {
               {blocks.map((b) => (
                 <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                   <div>
-                    <p className="font-semibold capitalize">{fmtDay(b.startsAt)} · {fmtTime(b.startsAt)}–{fmtTime(b.endsAt)}</p>
+                    <p className="font-semibold first-letter:uppercase">{fmtDay(b.startsAt)} · {fmtTime(b.startsAt)}–{fmtTime(b.endsAt)}</p>
                     <p className="text-sm">{modalityLabel[b.modality]} · {b.serviceKinds.map((k) => kindLabel[k]).join(", ")}</p>
                     {!b.isPublic && <Badge>Privado</Badge>}
                   </div>

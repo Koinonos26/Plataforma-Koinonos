@@ -39,7 +39,10 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-6">
       <PatientSwitcher patients={patients} current={patient.id} base="/portal" />
-      <h1 className="font-display text-3xl font-bold">{patient.isSelf ? "Mi camino de bienestar" : `Camino de ${patient.fullName.split(" ")[0]}`}</h1>
+      <header>
+        <h1 className="font-display text-3xl font-bold sm:text-4xl">{patient.isSelf ? `Hola, ${patient.fullName.split(" ")[0]}` : `Camino de ${patient.fullName.split(" ")[0]}`}</h1>
+        <p className="mt-2 font-serif text-lg text-koinonos-ink-soft">{patient.isSelf ? "Este es tu camino de bienestar: tus avances, tu plan y lo que sigue." : "Sus avances, su plan y lo que sigue."}</p>
+      </header>
 
       {!o.consent.complete && (
         <Alert tone="warning" title="Falta firmar el consentimiento informado">

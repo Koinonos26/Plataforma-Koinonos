@@ -1,9 +1,6 @@
-import Image from "next/image";
-import Link from "next/link";
-import { brand } from "@/config/koinonos.config";
 import { can } from "@/lib/security/rbac";
 import { getSession } from "@/modules/identity/infrastructure/next-session";
-import { LogoutButton } from "@/modules/patient-portal/ui/logout-button";
+import { AppHeader } from "@/shared/ui/app-header";
 
 export default async function ClinicoLayout({ children }: { children: React.ReactNode }) {
   const s = await getSession();
@@ -20,30 +17,7 @@ export default async function ClinicoLayout({ children }: { children: React.Reac
 
   return (
     <>
-      <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-2">
-        Saltar al contenido
-      </a>
-      <header className="border-b border-koinonos-border bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <Link href="/clinico" className="flex items-center gap-3">
-            <Image src={brand.symbolPath} alt="" width={40} height={40} priority />
-            <span className="font-display text-lg font-bold">{brand.name} · Portal Clínico</span>
-          </Link>
-          <div className="flex items-center gap-3 text-sm">
-            {s && <span className="hidden sm:inline">{s.name}</span>}
-            <LogoutButton />
-          </div>
-        </div>
-        <nav aria-label="Portal clínico" className="mx-auto max-w-6xl overflow-x-auto px-4">
-          <ul className="flex gap-1">
-            {nav.map((n) => (
-              <li key={n.href}>
-                <Link href={n.href as "/clinico"} className="inline-flex min-h-11 items-center whitespace-nowrap px-3 font-semibold hover:text-koinonos-secondary">{n.label}</Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </header>
+      <AppHeader home="/clinico" area="Portal clínico" userName={s?.name} nav={nav.map(({ href, label }) => ({ href, label }))} navLabel="Portal clínico" />
       <main id="contenido" className="mx-auto max-w-6xl px-4 py-8">{children}</main>
     </>
   );

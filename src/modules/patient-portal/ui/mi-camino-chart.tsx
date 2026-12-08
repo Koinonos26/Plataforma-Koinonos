@@ -10,7 +10,7 @@ const SESSIONS = [1, 5, 9];
  * Accesible: la tabla con los mismos datos va justo debajo.
  */
 export function MiCaminoChart({ series, emptyText }: { series: CaminoSeries[]; emptyText?: string }) {
-  const W = 560, H = 220, L = 44, R = 16, T = 16, B = 36;
+  const W = 560, H = 220, L = 52, R = 40, T = 16, B = 36;
   const x = (s: number) => L + ((SESSIONS.indexOf(s) >= 0 ? SESSIONS.indexOf(s) : (s - 1) / 4) / 2) * (W - L - R);
   const y = (pct: number) => T + (pct / 100) * (H - T - B);
   const pct = (v: number, [lo, hi]: [number, number]) => ((v - lo) / (hi - lo)) * 100;
@@ -21,7 +21,7 @@ export function MiCaminoChart({ series, emptyText }: { series: CaminoSeries[]; e
   }
   return (
     <figure>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-labelledby="camino-title camino-desc">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full max-w-3xl" role="img" aria-labelledby="camino-title camino-desc">
         <title id="camino-title">Evolución de tus cuestionarios</title>
         <desc id="camino-desc">Mientras más baja la línea, menos malestar. Los datos están en la tabla siguiente.</desc>
         {[0, 50, 100].map((p) => (

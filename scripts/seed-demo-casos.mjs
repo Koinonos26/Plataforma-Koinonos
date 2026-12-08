@@ -90,6 +90,15 @@ async function main() {
     const tpl = {};
     for (const r of (await db.query(`SELECT id, version FROM clinical_core.consent_templates`)).rows) tpl[r.version.split("-1")[0]] = r.id;
 
+    // Reparación: los pacientes demo quedan en el equipo de cuidado de los profesionales demo
+    // que los atienden; así su nombre se ve en la agenda y la ficha del profesional.
+    await db.query(
+      `INSERT INTO clinical_core.care_team_members (patient_id, practitioner_id, is_lead)
+       SELECT DISTINCT a.patient_id, a.practitioner_id, false FROM clinical_core.appointments a
+         JOIN clinical_core.practitioners p ON p.id = a.practitioner_id JOIN platform.users u ON u.id = p.user_id
+        WHERE u.email::text LIKE $1
+       ON CONFLICT DO NOTHING`, [`%@${DOMAIN}`]);
+
     const hash = await hashPassword(password);
     let created = 0;
     for (const c of CASOS) {

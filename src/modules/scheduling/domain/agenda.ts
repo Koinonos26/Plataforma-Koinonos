@@ -137,3 +137,19 @@ export const SmaCreateInput = z.object({
   startsAt: z.iso.datetime({ offset: true }),
   topic: z.string().trim().min(3).max(120),
 });
+
+/** Color del calendario según el tipo de atención. */
+export function calendarTone(kind: string, smaSessionId?: string | null): "therapy" | "psychiatry" | "group" | "other" {
+  if (smaSessionId || kind === "MEV_GROUP_SMA") return "group";
+  if (kind === "PSYCHIATRY" || kind === "PSYCHIATRY_IJ" || kind === "MEV_INDIVIDUAL") return "psychiatry";
+  if (kind === "PSYCHOTHERAPY" || kind === "EXPLORATORY" || kind === "COUPLE_THERAPY" || kind === "PSYCHOMETRY" || kind === "TRIPARTITE_RTW") return "therapy";
+  return "other";
+}
+
+/** Estado visual de una cita en el calendario. */
+export function calendarState(status: string): "open" | "done" | "missed" | "cancelled" {
+  if (status === "COMPLETED") return "done";
+  if (status === "NO_SHOW") return "missed";
+  if (status.startsWith("CANCELLED")) return "cancelled";
+  return "open";
+}

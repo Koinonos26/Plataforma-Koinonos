@@ -114,7 +114,7 @@ export function BookingWizard({ patientId, options }: { patientId: string; optio
             <div className="mt-2 space-y-3">
               {[...byDay.entries()].map(([d, list]) => (
                 <div key={d}>
-                  <p className="font-semibold capitalize">{d}</p>
+                  <p className="font-semibold first-letter:uppercase">{d}</p>
                   <div className="mt-1 flex flex-wrap gap-2">
                     {list.map((s) => {
                       const on = slot?.startsAt === s.startsAt && slot.modality === s.modality;

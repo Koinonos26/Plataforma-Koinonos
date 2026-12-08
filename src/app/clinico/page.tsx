@@ -7,16 +7,21 @@ import { dayKey, fmtDay, fmtTime } from "@/shared/lib/format";
 import { clinicianContext } from "@/modules/clinical/ui/clinician-context";
 import { listOpenAlerts } from "@/modules/clinical/application/chart-service";
 import { practitionerAgenda } from "@/modules/scheduling/application/agenda-service";
-import { kindLabel, modalityLabel, statusLabel } from "@/modules/scheduling/domain/agenda";
+import { calendarState, calendarTone, kindLabel, modalityLabel, statusLabel } from "@/modules/scheduling/domain/agenda";
+import { WeekCalendar, type CalendarEvent } from "@/shared/ui/week-calendar";
+import { addDaysKey, isDayKey, mondayKey, santiagoKey, santiagoMidnight } from "@/shared/lib/week";
 import { AppointmentActions } from "@/modules/scheduling/ui/appointment-actions";
 
 export const metadata: Metadata = { title: "Agenda" };
 
-export default async function ClinicoHome({ searchParams }: { searchParams: Promise<{ desde?: string }> }) {
+export default async function ClinicoHome({ searchParams }: { searchParams: Promise<{ desde?: string; semana?: string }> }) {
   const { ctx, name } = await clinicianContext();
   const sp = await searchParams;
-  const start = sp.desde && /^\d{4}-\d{2}-\d{2}$/.test(sp.desde) ? new Date(`${sp.desde}T00:00:00-03:00`) : new Date(new Date().setHours(0, 0, 0, 0));
-  const end = new Date(start.getTime() + 7 * 86_400_000);
+  const now = new Date();
+  const asked = isDayKey(sp.semana) ? sp.semana : isDayKey(sp.desde) ? sp.desde : santiagoKey(now);
+  const week = mondayKey(asked);
+  const start = santiagoMidnight(week);
+  const end = santiagoMidnight(addDaysKey(week, 7));
   const [agenda, alerts] = await Promise.all([practitionerAgenda(ctx, start, end), listOpenAlerts(ctx)]);
   const red = alerts.filter((a) => a.status === "OPEN");
 
@@ -25,9 +30,17 @@ export default async function ClinicoHome({ searchParams }: { searchParams: Prom
     const k = dayKey(it.startsAt);
     days.set(k, [...(days.get(k) ?? []), it]);
   }
-  const prev = new Date(start.getTime() - 7 * 86_400_000).toISOString().slice(0, 10);
-  const next = end.toISOString().slice(0, 10);
-  const now = new Date();
+  const events: CalendarEvent[] = [
+    ...agenda.items.map((a) => ({
+      id: a.id, startsAt: a.startsAt, endsAt: a.endsAt, title: a.patientName,
+      detail: `${kindLabel[a.serviceKind] ?? "Atención"} · ${modalityLabel[a.modality] ?? ""}`,
+      href: `#cita-${a.id}`, tone: calendarTone(a.serviceKind, a.smaSessionId), state: calendarState(a.status),
+    })),
+    ...agenda.sma.map((m) => ({
+      id: m.id, startsAt: m.startsAt, endsAt: new Date(m.startsAt.getTime() + m.durationMin * 60_000), title: m.topic ?? "Consulta grupal",
+      detail: `Grupal · ${m.seatsTaken}/${m.maxPatients} inscritos`, href: `/clinico/sma/${m.id}`, tone: "group" as const, state: m.closedAt ? "done" as const : "open" as const,
+    })),
+  ];
 
   return (
     <div className="space-y-6">
@@ -49,13 +62,16 @@ export default async function ClinicoHome({ searchParams }: { searchParams: Prom
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-2xl font-bold">Agenda de la semana</h2>
-        <div className="flex gap-2">
-          <Link className="k-btn k-btn-ghost" href={`/clinico?desde=${prev}` as "/clinico"}>Semana anterior</Link>
-          <Link className="k-btn k-btn-ghost" href={`/clinico?desde=${next}` as "/clinico"}>Semana siguiente</Link>
-        </div>
-      </div>
+      <WeekCalendar
+        weekStart={week}
+        events={events}
+        now={now}
+        prevHref={`/clinico?semana=${addDaysKey(week, -7)}`}
+        nextHref={`/clinico?semana=${addDaysKey(week, 7)}`}
+        todayHref="/clinico"
+        emptyText="No tienes atenciones esta semana."
+      />
+      {days.size > 0 && <h2 className="font-display text-2xl font-semibold">Detalle de la semana</h2>}
 
       {agenda.sma.length > 0 && (
         <Card>
@@ -80,10 +96,10 @@ export default async function ClinicoHome({ searchParams }: { searchParams: Prom
       ) : (
         [...days.entries()].map(([k, items]) => (
           <Card key={k}>
-            <CardTitle className="capitalize">{fmtDay(items[0]!.startsAt)}</CardTitle>
+            <CardTitle className="first-letter:uppercase">{fmtDay(items[0]!.startsAt)}</CardTitle>
             <ul className="mt-3 divide-y divide-koinonos-border">
               {items.map((a) => (
-                <li key={a.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                <li key={a.id} id={`cita-${a.id}`} className="flex scroll-mt-32 flex-wrap items-start justify-between gap-3 py-3 target:bg-koinonos-tint-secondary/50">
                   <div>
                     <p className="font-semibold">
                       {fmtTime(a.startsAt)}–{fmtTime(a.endsAt)} ·{" "}

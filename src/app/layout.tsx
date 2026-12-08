@@ -1,8 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
+import { Manrope, Source_Serif_4 } from "next/font/google";
 import { brand } from "@/config/koinonos.config";
 import { PresentationBar } from "@/modules/identity/ui/presentation-bar";
 import "./globals.css";
+
+// Tipografías del sistema de diseño KOINONOS, servidas desde el propio sitio (sin llamadas a Google en el navegador).
+const sans = Manrope({ subsets: ["latin", "latin-ext"], variable: "--font-manrope", display: "swap" });
+const serif = Source_Serif_4({ subsets: ["latin", "latin-ext"], variable: "--font-source-serif", display: "swap", axes: ["opsz"] });
 
 export const metadata: Metadata = {
   title: { default: `${brand.name} — ${brand.tagline}`, template: `%s · ${brand.name}` },
@@ -24,7 +29,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   await headers();
   return (
-    <html lang="es-CL">
+    <html lang="es-CL" className={`${sans.variable} ${serif.variable}`}>
       <body className="min-h-dvh"><PresentationBar />{children}</body>
     </html>
   );
