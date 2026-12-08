@@ -13,6 +13,7 @@ const nav = [
   { href: "/portal/canjear", label: "Código" },
   { href: "/portal/craft", label: "Familias" },
   { href: "/portal/arcop", label: "Mis datos" },
+  { href: "/ayuda", label: "Ayuda" },
 ] as const;
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
@@ -43,7 +44,7 @@ export default async function PortalLayout({ children }: { children: React.React
       </header>
       <main id="contenido" className="mx-auto max-w-5xl px-4 py-8">{children}</main>
       <footer className="mx-auto max-w-5xl px-4 pb-10 text-sm">
-        ¿Necesitas ayuda ahora? <a className="font-semibold underline" href="tel:*4141">*4141</a> · <a className="font-semibold underline" href="tel:6003607777">Salud Responde 600 360 7777</a> · Urgencias <a className="font-semibold underline" href="tel:131">131</a>
+        <Link className="font-semibold underline" href="/ayuda">Necesito ayuda</Link> · En una emergencia: <a className="font-semibold underline" href="tel:*4141">*4141</a> · <a className="font-semibold underline" href="tel:6003607777">Salud Responde 600 360 7777</a> · Urgencias <a className="font-semibold underline" href="tel:131">131</a>
       </footer>
     </>
   );

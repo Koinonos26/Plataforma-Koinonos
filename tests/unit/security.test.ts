@@ -309,3 +309,19 @@ describe("datos de demostración", () => {
     expect(demoPlaceholder(new Uint8Array([1, 2]), "patients.full_name_enc:abc", st)).toBeNull();
   });
 });
+
+describe("agregar a mi calendario", () => {
+  it("genera un iCalendar válido sin datos clínicos", async () => {
+    const { buildIcs } = await import("@/modules/scheduling/domain/ics");
+    const ics = buildIcs({
+      uid: "abc", startsAt: new Date("2026-12-10T14:00:00Z"), endsAt: new Date("2026-12-10T14:45:00Z"),
+      title: "KOINONOS · Psicoterapia", location: "En línea, sala", description: "Línea 1\nLínea 2; fin", url: "https://x.cl/portal/agenda",
+    }, new Date("2026-12-08T00:00:00Z"));
+    expect(ics).toContain("BEGIN:VEVENT");
+    expect(ics).toContain("DTSTART:20261210T140000Z");
+    expect(ics).toContain("DTEND:20261210T144500Z");
+    expect(ics).toContain("LOCATION:En línea\\, sala");
+    expect(ics).toContain("Línea 2\\; fin");
+    expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
+  });
+});

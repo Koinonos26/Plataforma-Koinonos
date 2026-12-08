@@ -20,6 +20,7 @@ export function PatientAppointmentActions({
     <div className="flex flex-col items-start gap-2">
       <div className="flex flex-wrap gap-2">
         {canJoin && <Link className="k-btn k-btn-cta" href={(smaSessionId ? `/sala/sma/${smaSessionId}` : `/sala/${id}`) as "/portal"}>Entrar a la sala</Link>}
+        {cancelOutcome && <a className="k-btn k-btn-ghost" href={`/api/agenda/citas/${id}/calendario`} download>Agregar a mi calendario</a>}
         {cancelOutcome && !open && <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>Cancelar hora</Button>}
       </div>
       {open && cancelOutcome && (
