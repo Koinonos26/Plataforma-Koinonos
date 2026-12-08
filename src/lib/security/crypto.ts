@@ -100,6 +100,8 @@ export class FieldCipher {
   }
 
   async decryptString(envelope: Uint8Array, aad: string): Promise<string> {
+    const demo = demoPlaceholder(envelope, aad);
+    if (demo !== null) return demo;
     return (await this.decrypt(envelope, aad)).toString("utf8");
   }
 
@@ -144,4 +146,23 @@ let defaultCipher: FieldCipher | null = null;
 export function fieldCipher(): FieldCipher {
   defaultCipher ??= new FieldCipher(new EnvKeyProvider());
   return defaultCipher;
+}
+
+const DEMO_NAMES = ["Camila Rojas", "Matías González", "Valentina Muñoz", "Benjamín Soto", "Isidora Pérez", "Tomás Contreras", "Florencia Díaz", "Joaquín Silva"];
+const DEMO_RUTS = ["11.111.111-1", "12.345.678-5", "15.432.876-2", "17.654.321-K", "18.222.333-4", "19.876.543-2", "20.111.222-0", "21.333.444-5"];
+
+/**
+ * Solo en pruebas (APP_ENV=staging): el seed de demostración guarda un byte
+ * 0x00 en lugar de nombre y RUT cifrados. Se muestran datos ficticios estables
+ * por registro para poder presentar la plataforma. En producción ese byte
+ * sigue siendo un sobre inválido y lanza error.
+ */
+export function demoPlaceholder(envelope: Uint8Array, aad: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  if (env.APP_ENV !== "staging" || envelope.length !== 1 || envelope[0] !== 0) return null;
+  const id = aad.slice(aad.indexOf(":") + 1);
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  if (aad.includes("full_name_enc")) return DEMO_NAMES[h % DEMO_NAMES.length]!;
+  if (aad.includes("rut_enc")) return DEMO_RUTS[h % DEMO_RUTS.length]!;
+  return "";
 }

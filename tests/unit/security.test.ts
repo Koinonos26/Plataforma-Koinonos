@@ -297,3 +297,15 @@ describe("segundo factor por perfil", () => {
     expect(decodeURIComponent(url)).toContain("<svg");
   });
 });
+
+describe("datos de demostración", () => {
+  it("muestra nombre y RUT ficticios solo en pruebas", async () => {
+    const { demoPlaceholder } = await import("@/lib/security/crypto");
+    const z = new Uint8Array([0]);
+    const st = { APP_ENV: "staging" } as unknown as NodeJS.ProcessEnv;
+    expect(demoPlaceholder(z, "patients.full_name_enc:abc", st)).toMatch(/\S+ \S+/);
+    expect(demoPlaceholder(z, "patients.rut_enc:abc", st)).toMatch(/-/);
+    expect(demoPlaceholder(z, "patients.full_name_enc:abc", { APP_ENV: "production" } as unknown as NodeJS.ProcessEnv)).toBeNull();
+    expect(demoPlaceholder(new Uint8Array([1, 2]), "patients.full_name_enc:abc", st)).toBeNull();
+  });
+});
