@@ -340,31 +340,45 @@ export const d0Policy = {
 } as const;
 
 /* -------------------------------------------------------------------------- */
-/* 4. Triaje digital determinista (12 ítems)                                  */
+/* 4. Triaje digital determinista v2 (adultos 19 preguntas base, NNA)         */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * Tamizaje v2 (doc "Tamizaje KOINONOS v2", 08-12-2026). Rodrigo aprobó el
+ * largo de 19 preguntas base (hasta 23 con las condicionales). Los puntos de
+ * corte son los publicados por cada instrumento; los marcados PROVISIONAL
+ * esperan validación local o decisión clínica.
+ */
 export const triage = {
-  itemCount: 12,
-  estimatedMinutes: 5,
-  /** Orden estricto de evaluación: el primer bloqueo corta la ejecución. */
+  itemCount: 19,
+  maxItemCount: 23,
+  estimatedMinutes: 6,
+  /** Orden estricto de evaluación: el primer bloqueo vital corta la ejecución. */
   evaluationOrder: ["A", "B", "B2", "C", "D", "E"] as const,
-  phq4: { min: 0, max: 12, bands: { normal: [0, 2], mild: [3, 5], moderate: [6, 8], severe: [9, 12] } },
+  phq4: { min: 0, max: 12, bands: { normal: [0, 2], mild: [3, 5], moderate: [6, 8], severe: [9, 12] }, subscalePositive: 3 },
+  /** AUDIT-C: se usa 4 o más para todas las personas (corte más sensible; evita preguntar sexo registral). */
+  auditC: { positive: 4 },
+  /** PSC-17 para padres (Jellinek & Murphy). */
+  psc17: { internalizing: 5, attention: 7, externalizing: 7, total: 15, minAge: 4 },
+  /** PSC-17-Y: PROVISIONAL, mismos cortes que la versión para padres hasta fijarlos con Piqueras et al. (2021). */
+  psc17y: { internalizing: 5, attention: 7, externalizing: 7, total: 15, calibration: "PROVISIONAL" as const },
+  /** CRAFFT 2.1: 1 = riesgo medio; 2 o más = riesgo alto (manual 2021). */
+  crafft: { medium: 1, high: 2 },
+  /** Edades de la parte que responde el niño, niña o adolescente. */
+  youth: { asqMinAge: 10, selfReportMinAge: 12 },
   emergencyLines: [
     { label: "Línea de Prevención del Suicidio", dial: "*4141" },
     { label: "Salud Responde", dial: "600 360 7777" },
   ],
   rules: {
-    /** q3: ideación suicida con plan activo (48 h) o psicosis aguda → bloquea checkout. */
-    vitalBlockItems: ["q3", "q4"],
-    /** q5: VIF física/sexual o cautelares vigentes → bloquea S4. */
-    vifItem: "q5",
+    /** ASQ pregunta 5, percepciones inusuales o abstinencia → bloqueo vital. */
+    vitalBlockItems: ["asq.acuteNow", "psychosis", "withdrawal"],
+    /** ASQ 1–4 con algún sí (o autolesión informada por el cuidador) → revisión de seguridad antes de agendar. */
+    safetyReviewItems: ["asq", "selfHarmReport"],
+    /** Violencia física o sexual, o medida cautelar → ruta protegida sin S4. */
     vifBlockedPlans: ["S4"] as const,
     vifRecommendedPlans: ["S2", "D2"] as const,
-    /** q9/q10: sustancias o conductas compulsivas severas → S6 forzado. */
-    addictionItems: ["q9", "q10"],
     addictionPlan: "S6" as const,
-    /** q11: psicometría / TEA / TDAH → S5. */
-    psychometryItem: "q11",
     psychometryPlan: "S5" as const,
   },
 } as const;

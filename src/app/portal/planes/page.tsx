@@ -28,7 +28,7 @@ export default async function PlanesPage({ searchParams }: { searchParams: Promi
     tx.triageSession.findFirst({
       where: { patientId: patient.id },
       orderBy: { completedAt: "desc" },
-      select: { recommendedPlans: true, blockedPlans: true, checkoutBlocked: true },
+      select: { recommendedPlans: true, blockedPlans: true, checkoutBlocked: true, outcome: true },
     }),
   );
   const blocked = new Set(triage?.blockedPlans ?? []);
@@ -56,7 +56,7 @@ export default async function PlanesPage({ searchParams }: { searchParams: Promi
   if (triage?.checkoutBlocked) {
     return (
       <Alert tone="danger" title="Primero, tu seguridad">
-        Tu triaje indicó que necesitas atención inmediata, por eso no mostramos planes en línea. Llama al <a className="underline" href="tel:*4141">*4141</a> o a Salud Responde <a className="underline" href="tel:6003607777">600 360 7777</a>. Nuestro equipo te contactará.
+        {triage.outcome === "SAFETY_REVIEW" ? "Antes de elegir un plan, un profesional de nuestro equipo quiere conversar contigo y te contactará a la brevedad." : "Tu triaje indicó que necesitas atención inmediata, por eso no mostramos planes en línea."} Si lo necesitas ahora, llama al <a className="underline" href="tel:*4141">*4141</a> o a Salud Responde <a className="underline" href="tel:6003607777">600 360 7777</a>.
       </Alert>
     );
   }

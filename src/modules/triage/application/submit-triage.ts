@@ -19,7 +19,7 @@ import { prisma } from "@/lib/db/prisma";
 import { withRlsContext, type RlsContext } from "@/lib/db/rls";
 import { fieldCipher, lookupHash, sha256Hex } from "@/lib/security/crypto";
 import { appendAudit } from "@/modules/audit/application/append";
-import { evaluateTriage, TriageInput, type TriageResult } from "../domain/engine";
+import { evaluateTriage, involvesMinor, TriageInput, type TriageResult } from "../domain/engine";
 
 export interface SubmitTriageResult {
   triageId: string;
@@ -64,7 +64,7 @@ export async function submitTriage(
         INSERT INTO clinical_core.safety_incidents
           (id, kind, triage_session_id, involves_minor, emergency_line_shown)
         VALUES (${randomUUID()}::uuid, ${kind}::clinical_core."SafetyIncidentKind", ${id}::uuid,
-                ${input.answers.q1 === "MINOR_UNDER_18" || input.answers.q5.involvesMinor},
+                ${involvesMinor(input.answers)},
                 ${result.emergencyLines.length > 0})`;
     }
     await appendAudit(tx, {

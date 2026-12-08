@@ -99,6 +99,7 @@ enum ConsultantType {
 
 enum TriageOutcome {
   VITAL_BLOCK
+  SAFETY_REVIEW
   VIF_PROTECTED_ROUTE
   ADDICTION_S6
   PSYCHOMETRY_S5
@@ -118,6 +119,7 @@ enum WellbeingLight {
 
 enum SafetyIncidentKind {
   SUICIDE_RISK_ACTIVE_PLAN
+  SUICIDE_RISK_NON_ACUTE
   ACUTE_PSYCHOSIS
   SEVERE_WITHDRAWAL
   VIF_ACTIVE
