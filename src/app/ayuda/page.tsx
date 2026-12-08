@@ -17,7 +17,7 @@ function support() {
   return {
     whatsapp: wa && wa.length >= 10 ? `https://wa.me/${wa}` : null,
     email: process.env.SUPPORT_EMAIL && /^\S+@\S+\.\S+$/.test(process.env.SUPPORT_EMAIL) ? process.env.SUPPORT_EMAIL : null,
-    hours: process.env.SUPPORT_HOURS ?? "lunes a viernes, de 9:00 a 19:00",
+    hours: process.env.SUPPORT_HOURS ?? "lunes a jueves, de 8:00 a 21:00, y viernes, de 8:00 a 16:00 (días hábiles)",
     response: process.env.SUPPORT_RESPONSE_TIME ?? "dentro de 1 día hábil",
   };
 }
