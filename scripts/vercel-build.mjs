@@ -62,9 +62,17 @@ function libpqCompat(url) {
   return u.toString();
 }
 
+// Diagnóstico sin valores: qué variables relevantes llegaron a la compilación.
+const relevant = Object.keys(env).filter((k) => /^(APP_ENV|KOINONOS_|SEED_|POSTGRES_|DATABASE_|MIGRATION_|SUPABASE_)/.test(k)).sort();
+console.log(`› Entorno Vercel: ${env.VERCEL_ENV ?? "?"} · APP_ENV=${JSON.stringify(env.APP_ENV ?? null)}`);
+console.log(`› Variables presentes (solo nombres): ${relevant.join(", ") || "(ninguna)"}`);
+
+if (env.APP_ENV?.trim().toLowerCase() === "staging" && env.APP_ENV !== "staging") {
+  throw new Error('APP_ENV debe ser exactamente "staging" (minúsculas, sin espacios).');
+}
 if (env.APP_ENV === "staging") {
   const secret = env.KOINONOS_STAGING_SECRET;
-  const owner = env.MIGRATION_DATABASE_URL ?? env.POSTGRES_URL_NON_POOLING;
+  const owner = env.MIGRATION_DATABASE_URL ?? env.POSTGRES_URL_NON_POOLING ?? env.DATABASE_URL_UNPOOLED ?? env.POSTGRES_URL;
   if (!minSecretOk(secret)) {
     const where = `entorno Vercel "${env.VERCEL_ENV ?? "?"}"`;
     throw new Error(secret
