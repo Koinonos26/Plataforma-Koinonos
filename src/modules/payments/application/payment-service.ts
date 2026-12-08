@@ -159,7 +159,7 @@ export async function startPayment(ctx: UserCtx, paymentId: string, gateway: Che
 
   const buyOrder = newBuyOrder();
   const begin = (tx: Prisma.TransactionClient, gatewayTx: string | null) =>
-    tx.$queryRaw`SELECT billing.payment_begin(${paymentId}::uuid, ${gateway}::billing."PaymentGateway", ${buyOrder}, ${gatewayTx})`.catch(mapDbError);
+    tx.$executeRaw`SELECT billing.payment_begin(${paymentId}::uuid, ${gateway}::billing."PaymentGateway", ${buyOrder}, ${gatewayTx})`.catch(mapDbError);
   const gw = paymentGateways();
 
   if (gateway === "WEBPAY_PLUS") {
@@ -217,7 +217,7 @@ export async function startCardInscription(ctx: UserCtx, pendingPaymentId?: stri
   const back = new URL(`${appUrl()}/api/pagos/oneclick/inscripcion`);
   if (pendingPaymentId) back.searchParams.set("pago", pendingPaymentId);
   const s = await viaGateway(() => paymentGateways().oneclickStart({ username, email: user.email, responseUrl: back.toString() }));
-  await withRlsContext(ctx, (tx) => tx.$queryRaw`SELECT billing.card_inscription_start(${username}, ${s.token})`);
+  await withRlsContext(ctx, (tx) => tx.$executeRaw`SELECT billing.card_inscription_start(${username}, ${s.token})`);
   return { kind: "form", url: s.url_webpay, fields: { TBK_TOKEN: s.token } };
 }
 
@@ -241,7 +241,7 @@ export async function finishCardInscription(token: string, pendingPaymentId: str
   const ok = r.response_code === 0 && typeof r.tbk_user === "string";
   const enc = ok ? await fieldCipher().encrypt(r.tbk_user!, tbkUserAad(known.username)) : null;
   await withSystemContext((tx) =>
-    tx.$queryRaw`SELECT billing.card_inscription_finish(${token}, ${ok}, ${enc}, ${r.card_type ?? null}, ${cardLast4(r.card_number)}, ${r.response_code}::int)`,
+    tx.$executeRaw`SELECT billing.card_inscription_finish(${token}, ${ok}, ${enc}, ${r.card_type ?? null}, ${cardLast4(r.card_number)}, ${r.response_code}::int)`,
   );
   if (!ok) return { ok: false };
   if (!pendingPaymentId) return { ok: true };
@@ -260,7 +260,7 @@ export async function removeCard(ctx: UserCtx, cardId: string): Promise<void> {
     // Si Transbank ya no la tiene, igual se da de baja aquí.
     if (!(e instanceof GatewayHttpError && e.status < 500)) throw new PaymentError("GATEWAY_ERROR");
   }
-  await withRlsContext(ctx, (tx) => tx.$queryRaw`SELECT billing.card_inscription_remove(${cardId}::uuid)`);
+  await withRlsContext(ctx, (tx) => tx.$executeRaw`SELECT billing.card_inscription_remove(${cardId}::uuid)`);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -369,7 +369,7 @@ export async function chargeOneclick(paymentId: string): Promise<string> {
 
   const tbkUser = (await fieldCipher().decrypt(card.tbk_user_enc, tbkUserAad(card.username))).toString("utf8");
   const buyOrder = newBuyOrder();
-  await withSystemContext((tx) => tx.$queryRaw`SELECT billing.payment_begin(${paymentId}::uuid, 'ONECLICK'::billing."PaymentGateway", ${buyOrder}, ${buyOrder})`);
+  await withSystemContext((tx) => tx.$executeRaw`SELECT billing.payment_begin(${paymentId}::uuid, 'ONECLICK'::billing."PaymentGateway", ${buyOrder}, ${buyOrder})`);
   let body: Json | null;
   try {
     body = await gw.oneclickAuthorize({ username: card.username, tbkUser, buyOrder, childBuyOrder: childBuyOrder(buyOrder), amount: p.amountClp });
@@ -433,7 +433,7 @@ export async function handleKhipuNotification(paymentIdAtKhipu: string, payload:
     await settle(pay.id, v, paymentIdAtKhipu, body);
     out = "FAILED";
   }
-  await withSystemContext((tx) => tx.$queryRaw`SELECT billing.webhook_processed('KHIPU', ${paymentIdAtKhipu})`);
+  await withSystemContext((tx) => tx.$executeRaw`SELECT billing.webhook_processed('KHIPU', ${paymentIdAtKhipu})`);
   return out;
 }
 

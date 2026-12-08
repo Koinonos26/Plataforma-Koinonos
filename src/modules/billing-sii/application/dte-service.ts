@@ -154,7 +154,7 @@ export async function dispatchOne(dteId: string, now = new Date()): Promise<"SEN
       caf,
       now,
     );
-    await withSystemContext((tx) => tx.$queryRaw`SELECT billing.dte_store_xml(${dteId}::uuid, ${Buffer.from(xml, "latin1")})`);
+    await withSystemContext((tx) => tx.$executeRaw`SELECT billing.dte_store_xml(${dteId}::uuid, ${Buffer.from(xml, "latin1")})`);
   }
 
   const issuerRut = issuerFromEnv(d.issuer, process.env, dteCfg.issuers[d.issuer].legalName).rut;
@@ -164,11 +164,11 @@ export async function dispatchOne(dteId: string, now = new Date()): Promise<"SEN
   });
   try {
     const r = await dteProvider().send({ issuerRut, dteType: type, folio: f.folio, xml });
-    await withSystemContext((tx) => tx.$queryRaw`SELECT billing.dte_mark(${dteId}::uuid, ${r.status}::billing."DteStatus", ${r.trackId}, ${xmlKey}, ${r.detail ?? null})`);
+    await withSystemContext((tx) => tx.$executeRaw`SELECT billing.dte_mark(${dteId}::uuid, ${r.status}::billing."DteStatus", ${r.trackId}, ${xmlKey}, ${r.detail ?? null})`);
     return r.status;
   } catch (e) {
     if (!(e instanceof DteProviderUnavailable)) throw e;
-    await withSystemContext((tx) => tx.$queryRaw`SELECT billing.dte_mark(${dteId}::uuid, 'CONTINGENCY'::billing."DteStatus", NULL, ${xmlKey}, ${e.message})`);
+    await withSystemContext((tx) => tx.$executeRaw`SELECT billing.dte_mark(${dteId}::uuid, 'CONTINGENCY'::billing."DteStatus", NULL, ${xmlKey}, ${e.message})`);
     return "CONTINGENCY";
   }
 }

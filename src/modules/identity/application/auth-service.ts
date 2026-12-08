@@ -101,7 +101,7 @@ export class AuthService {
     const rutEnc = await fieldCipher().encrypt(input.rut, `users.rut_enc:${id}`);
     const pwHash = await hashPassword(input.password);
     try {
-      await prisma.$queryRaw`SELECT platform.register_user(
+      await prisma.$executeRaw`SELECT platform.register_user(
         ${id}::uuid, ${input.email}::citext, ${pwHash}, ${input.displayName}, ${input.phone},
         ${rutEnc}, ${rutHash}, ${input.role}::platform."UserRole")`;
     } catch (e) {
@@ -258,10 +258,10 @@ export class AuthService {
     }
     const familyId = randomUUID();
     const refreshToken = randomBytes(32).toString("base64url");
-    await prisma.$queryRaw`SELECT platform.refresh_issue(
+    await prisma.$executeRaw`SELECT platform.refresh_issue(
       ${userId}::uuid, ${familyId}::uuid, ${sha256Hex(refreshToken)}, ${refreshTtlSeconds()}::int,
       ${meta.userAgent}, ${amr}::text[], ${role})`;
-    await prisma.$queryRaw`SELECT platform.auth_mark_login(${userId}::uuid)`;
+    await prisma.$executeRaw`SELECT platform.auth_mark_login(${userId}::uuid)`;
     const claims: AccessClaims = { sub: userId, role, roles, sid: familyId, amr, name: name.slice(0, 120) };
     await this.audit(userId, role, "LOGIN", meta, { amr });
     return { accessToken: await signAccessToken(claims), refreshToken, claims };
@@ -289,7 +289,7 @@ export class AuthService {
     const amr = (r.amr ?? []) as Amr[];
     const role = roles.includes(r.active_role as UserRole) ? (r.active_role as UserRole) : defaultRole(roles);
     if (!u || !u.is_active || !role || (requiresMfa([role]) && !amr.some((a) => a === "otp" || a === "hwk"))) {
-      await prisma.$queryRaw`SELECT platform.refresh_revoke_family(${sha256Hex(next)})`;
+      await prisma.$executeRaw`SELECT platform.refresh_revoke_family(${sha256Hex(next)})`;
       throw new AuthError("SESSION_INVALID");
     }
     const claims: AccessClaims = { sub: u.user_id, role, roles, sid: r.family_id!, amr, name: u.display_name.slice(0, 120) };
@@ -297,7 +297,7 @@ export class AuthService {
   }
 
   async logout(refreshToken: string | undefined, claims: AccessClaims | null, meta: RequestMeta): Promise<void> {
-    if (refreshToken) await prisma.$queryRaw`SELECT platform.refresh_revoke_family(${sha256Hex(refreshToken)})`;
+    if (refreshToken) await prisma.$executeRaw`SELECT platform.refresh_revoke_family(${sha256Hex(refreshToken)})`;
     if (claims) await this.audit(claims.sub, claims.role, "LOGOUT", meta);
   }
 

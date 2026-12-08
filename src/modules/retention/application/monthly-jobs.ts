@@ -120,7 +120,7 @@ export async function runSettlementCycle(now = new Date()) {
         if (today < payOn) return;
         const exists = await tx.payoutBatch.findUnique({ where: { period_batchNo: { period: new Date(`${period}T00:00:00Z`), batchNo: batch } } });
         if (exists) return;
-        await tx.$queryRaw`SELECT clinical_core.settlement_run_batch(${period}::date, ${batch}::int)`;
+        await tx.$executeRaw`SELECT clinical_core.settlement_run_batch(${period}::date, ${batch}::int)`;
         result.batches.push(`${period}#${batch}`);
       });
     }
@@ -132,7 +132,7 @@ export async function runCraftSettle() {
   return withSystemContext(async (tx) => {
     const ids = await tx.$queryRaw<{ id: string }[]>`SELECT billing.craft_payments_to_settle() AS id`;
     for (const { id } of ids) {
-      await tx.$queryRaw`SELECT billing.record_craft_settlement(${id}::uuid,
+      await tx.$executeRaw`SELECT billing.record_craft_settlement(${id}::uuid,
         ${shareByLevel.BASE}::numeric, ${shareByLevel.SENIOR}::numeric, ${shareByLevel.LEADER}::numeric,
         ${retentionForPeriod(chilePeriod(new Date()), "BHE")}::numeric, ${sc.professionalSocietyRetentionPct}::numeric)`;
     }

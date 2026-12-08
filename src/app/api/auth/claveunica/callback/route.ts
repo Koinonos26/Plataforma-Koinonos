@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
       SELECT platform.auth_lookup_claveunica(${id.sub}, ${lookupHash(id.rut, "rut")}) AS id`;
     const userId = rows[0]?.id;
     if (!userId) return fail("claveunica-sin-cuenta");
-    await prisma.$queryRaw`SELECT platform.auth_link_claveunica(${userId}::uuid, ${id.sub})`;
+    await prisma.$executeRaw`SELECT platform.auth_link_claveunica(${userId}::uuid, ${id.sub})`;
     const users = await prisma.$queryRaw<{ is_active: boolean; display_name: string; roles: string[]; mfa_methods: string[] }[]>`
       SELECT * FROM platform.auth_lookup_id(${userId}::uuid)`;
     const u = users[0];

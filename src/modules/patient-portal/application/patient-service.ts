@@ -58,7 +58,7 @@ export async function registerAdultPatient(ctx: UserCtx, raw: unknown): Promise<
   const e = await encryptIdentity(id, i.rut, i.fullName);
   return withRlsContext(ctx, async (tx) => {
     try {
-      await tx.$queryRaw`SELECT clinical_core.register_adult_patient(
+      await tx.$executeRaw`SELECT clinical_core.register_adult_patient(
         ${id}::uuid, ${e.rutEnc}, ${e.rutHash}, ${e.nameEnc}, ${i.birthDate}::date,
         ${i.insurance}::clinical_core."HealthInsurance", ${i.isapreName ?? null}, ${i.region ?? null}, ${i.commune ?? null})`;
     } catch (err) {
@@ -81,7 +81,7 @@ export async function registerMinorPatient(ctx: UserCtx, raw: unknown): Promise<
   const repNameEnc = await c.encrypt(i.guardianFullName, `legal_representatives.full_name_enc:${id}`);
   return withRlsContext(ctx, async (tx) => {
     try {
-      await tx.$queryRaw`SELECT clinical_core.register_minor_patient(
+      await tx.$executeRaw`SELECT clinical_core.register_minor_patient(
         ${id}::uuid, ${e.rutEnc}, ${e.rutHash}, ${e.nameEnc}, ${i.birthDate}::date,
         ${i.insurance}::clinical_core."HealthInsurance", ${i.isapreName ?? null}, ${i.region ?? null}, ${i.commune ?? null},
         ${repRutEnc}, ${lookupHash(i.guardianRut, "rut")}, ${repNameEnc}, ${i.relationship})`;

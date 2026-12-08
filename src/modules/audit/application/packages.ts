@@ -43,7 +43,7 @@ export async function exportPackage(ctx: AuditorCtx, pkg: AuditPackage, from: Da
     files.push({ name: "manifest.json", data: Buffer.from(JSON.stringify(manifest, null, 2), "utf8") });
     const zip = buildZip(files);
     const sha = sha256Hex(zip);
-    await tx.$queryRaw`SELECT audit_core.log_package_export(${pkg}, ${from}, ${to}, ${sha}, ${manifest.chainOk})`;
+    await tx.$executeRaw`SELECT audit_core.log_package_export(${pkg}, ${from}, ${to}, ${sha}, ${manifest.chainOk})`;
     return { zip, sha256: sha, manifest };
   });
 }
