@@ -22,6 +22,9 @@
     "db:studio": "prisma studio",
     "db:seed:demo": "node scripts/seed-demo.mjs",
     "env:check": "node scripts/check-env.mjs",
+    "prod:secretos": "node scripts/produccion.mjs secretos",
+    "prod:verificar": "node scripts/produccion.mjs verificar",
+    "prod:primer-admin": "node scripts/produccion.mjs primer-admin",
     "fhir:validate": "bash scripts/fhir-validate.sh"
   },
   "dependencies": {
