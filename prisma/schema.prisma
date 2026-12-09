@@ -701,6 +701,8 @@ model TriageSession {
   consultantType     ConsultantType   @map("consultant_type")
   schoolReferralCode String?          @map("school_referral_code")
   entryChannel       String           @map("entry_channel")
+  /// Institución de origen (enlace de convenio o colegio del código Fast-Track).
+  originOrgId        String?          @map("origin_org_id") @db.Uuid
   answersEnc         Bytes            @map("answers_enc")
   phq4Score          Int?             @map("phq4_score") @db.SmallInt
   outcome            TriageOutcome

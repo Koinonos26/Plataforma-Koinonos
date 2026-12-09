@@ -142,13 +142,15 @@ export type TriageAnswersInput = z.input<typeof TriageAnswers>;
 export const Insurance = z.enum(["FONASA", "ISAPRE", "NONE", "OTHER"]);
 export type Insurance = z.infer<typeof Insurance>;
 
-export const EntryChannel = z.enum(["LIBRE", "CONVENIO_UNION", "COLEGIO_ADVENTISTA", "QR_WEBINAR"]);
+export const EntryChannel = z.enum(["LIBRE", "CONVENIO_UNION", "COLEGIO_ADVENTISTA", "QR_WEBINAR", "CONVENIO_INSTITUCION"]);
 export type EntryChannel = z.infer<typeof EntryChannel>;
 
 export const TriageInput = z.object({
   answers: TriageAnswers,
   insurance: Insurance,
   entryChannel: EntryChannel.default("LIBRE"),
+  /** Enlace de convenio /c/<slug>: la institución se valida en el servidor. */
+  institution: z.string().regex(/^[a-z0-9-]{3,60}$/).optional(),
 });
 export type TriageInput = z.input<typeof TriageInput>;
 

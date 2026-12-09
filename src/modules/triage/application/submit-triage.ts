@@ -20,6 +20,8 @@ import { withRlsContext, type RlsContext } from "@/lib/db/rls";
 import { fieldCipher, lookupHash, sha256Hex } from "@/lib/security/crypto";
 import { appendAudit } from "@/modules/audit/application/append";
 import { evaluateTriage, involvesMinor, TriageInput, type TriageResult } from "../domain/engine";
+import { publicOrgBySlug } from "@/modules/institutions/application/institution-service";
+import { channelForKind } from "@/modules/institutions/domain/origins";
 
 export interface SubmitTriageResult {
   triageId: string;
@@ -32,7 +34,11 @@ export async function submitTriage(
   rawInput: unknown,
   opts: { ip: string; ctx?: RlsContext; patientId?: string },
 ): Promise<SubmitTriageResult> {
-  const parsed = TriageInput.parse(rawInput);
+  const raw = TriageInput.parse(rawInput);
+  // Enlace de convenio: la institución se valida aquí y fija el canal; un
+  // enlace desconocido o inactivo se trata como acceso libre.
+  const org = raw.institution ? await publicOrgBySlug(raw.institution) : null;
+  const parsed = org ? { ...raw, entryChannel: channelForKind(org.kind) } : { ...raw, institution: undefined };
   // Fast-Track Tramo 3: solo un código emitido por un colegio, vigente y sin
   // canjear da la prioridad. El canje ocurre en la base al guardar el triaje.
   const input = parsed.answers.q2 && !(await referralRedeemable(parsed.answers.q2))
@@ -52,10 +58,10 @@ export async function submitTriage(
   await withRlsContext(ctx, async (tx) => {
     await tx.$executeRaw`
       INSERT INTO clinical_core.triage_sessions
-        (id, patient_id, anonymous_token, consultant_type, school_referral_code, entry_channel, answers_enc,
+        (id, patient_id, anonymous_token, consultant_type, school_referral_code, entry_channel, origin_org_id, answers_enc,
          phq4_score, outcome, light, recommended_plans, blocked_plans, checkout_blocked, engine_version)
       VALUES (${id}::uuid, NULL, ${tokenHash}, ${input.answers.q1}::clinical_core."ConsultantType",
-              ${input.answers.q2 ?? null}, ${input.entryChannel}, ${answersEnc},
+              ${input.answers.q2 ?? null}, ${input.entryChannel}, ${org?.id ?? null}::uuid, ${answersEnc},
               ${result.phq4Score}::smallint, ${result.outcome}::clinical_core."TriageOutcome",
               ${result.light}::clinical_core."WellbeingLight", ${result.recommendedPlans}::text[],
               ${result.blockedPlans}::text[], ${result.checkoutBlocked}, ${result.engineVersion})`;
@@ -79,6 +85,7 @@ export async function submitTriage(
         rules: result.firedRules,
         incidents: result.incidents,
         channel: input.entryChannel,
+        institution: org ? true : undefined,
       },
       ipHash: lookupHash(opts.ip, "audit:ip"),
     });

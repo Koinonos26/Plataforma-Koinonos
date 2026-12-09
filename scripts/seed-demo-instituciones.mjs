@@ -215,9 +215,9 @@ async function main() {
         if (martina) {
           await db.query(`UPDATE education.school_referrals SET status = 'REDEEMED', redeemed_at = now() - interval '12 days' WHERE referral_code = $1`, [code]);
           await db.query(
-            `UPDATE clinical_core.triage_sessions SET school_referral_code = $1, entry_channel = 'COLEGIO_ADVENTISTA'
+            `UPDATE clinical_core.triage_sessions SET school_referral_code = $1, entry_channel = 'COLEGIO_ADVENTISTA', origin_org_id = $3
               WHERE id = (SELECT id FROM clinical_core.triage_sessions WHERE patient_id = $2 ORDER BY completed_at DESC NULLS LAST LIMIT 1)`,
-            [code, martina]);
+            [code, martina, org.id]);
         }
         await db.query(
           `INSERT INTO education.training_records (school_id, title, held_at, attendees, facilitator, created_by)

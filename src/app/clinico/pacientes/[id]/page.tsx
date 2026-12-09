@@ -20,6 +20,8 @@ import { fieldLabel, type NoteFormat } from "@/modules/clinical/ui/note-fields";
 import { getEpisodeView } from "@/modules/clinical/application/episode-service";
 import { processSteps } from "@/modules/clinical/domain/episodes";
 import { EpisodePanel, ProcessSummary } from "@/modules/clinical/ui/episode-panel";
+import { patientOrigins } from "@/modules/institutions/application/institution-service";
+import { describeOrigin } from "@/modules/institutions/domain/origins";
 
 export const metadata: Metadata = { title: "Ficha clínica" };
 
@@ -49,7 +51,7 @@ export default async function FichaPage({ params, searchParams }: { params: Prom
     throw e;
   }
   const p = chart.patient;
-  const view = await getEpisodeView(ctx, id);
+  const [view, origins] = await Promise.all([getEpisodeView(ctx, id), patientOrigins(ctx, id).then((r) => r.map(describeOrigin))]);
   const ep = view.episode;
   const steps = processSteps({
     consentComplete: chart.consentComplete,
@@ -113,6 +115,21 @@ export default async function FichaPage({ params, searchParams }: { params: Prom
       )}
 
       <ProcessSummary steps={steps} reason={ep?.reason ?? null} openedAt={ep?.openedAt ?? null} />
+
+      {origins.length > 0 && (
+        <Card>
+          <CardTitle>Cómo llegó</CardTitle>
+          <CardDescription>Institución o programa por el que ingresó. La institución no ve la ficha.</CardDescription>
+          <ul className="mt-3 space-y-2">
+            {origins.map((o, i) => (
+              <li key={i} className="flex flex-wrap items-baseline justify-between gap-2">
+                <span><span className="font-semibold">{o.title}:</span> {o.text}</span>
+                <span className="text-sm text-koinonos-ink-soft">{fmtDate(o.since)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-6">
