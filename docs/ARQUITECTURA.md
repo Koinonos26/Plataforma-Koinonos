@@ -285,3 +285,13 @@ Plan en 5 pasos aprobado por Rodrigo: (1) escenario de prueba, (2) puerta de ent
 - Enciende las 4 flags de Ola 1 en la base de pruebas (`platform.system_feature_flags`). La configuración por defecto sigue apagada para producción.
 
 Ambas cuentas aparecen en `/presentacion`. Se verificó con el rol `koinonos_app` que la coordinadora y RR.HH. ven solo agregados de su institución y ningún paciente.
+
+### 12.2 Paso 2: puerta de entrada por institución y origen en la ficha
+
+Migración `20261209001500_institution_entry`. Pruebas: `tests/db/institutions.test.ts` y `tests/unit/institutions.test.ts`.
+
+- **Enlace de convenio** `/c/<access_slug>` (página pública): `platform.public_org_by_slug()` entrega solo nombre y tipo de una institución activa. El botón lleva a `/triaje?institucion=<slug>`; el servidor vuelve a validar la institución al guardar el triaje y fija el canal según su tipo (colegio → `COLEGIO_ADVENTISTA`, Unión Chilena → `CONVENIO_UNION`, el resto → `CONVENIO_INSTITUCION`). Un enlace desconocido se guarda como acceso libre.
+- **Origen del triaje**: columna `clinical_core.triage_sessions.origin_org_id`. El trigger `triage_set_origin` descarta instituciones inactivas y, si se canjeó un código Fast-Track, pone como origen al colegio emisor. La migración completa el origen de los triajes anteriores con código canjeado.
+- **"Cómo llegó" en la ficha**: `clinical_core.patient_origins()` (solo quien puede leer la ficha) reúne enlace de convenio, Fast-Track, bolsa (solo su número, sin la institución que la financia) y Retorno al Trabajo con su estado de consentimiento.
+- **Enlaces para compartir**: `platform.my_org_links()` devuelve a cada coordinador o administrador de cliente solo el enlace de su institución (todos para la administración). Se muestran en `/institucional` y en el resumen del colegio.
+- La institución no recibe nada de esto: ninguna función le devuelve triajes, pacientes ni orígenes.

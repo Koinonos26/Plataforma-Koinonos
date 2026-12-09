@@ -9,6 +9,8 @@ import { alertLabel } from "@/modules/education/domain/screening";
 import { cicoRecommendationLabel } from "@/modules/education/domain/cico";
 import { segmentLabel } from "@/modules/education/domain/school";
 import { IssueReferralButton } from "@/modules/education/ui/school-forms";
+import { myOrgLinks } from "@/modules/institutions/application/institution-service";
+import { CopyLink } from "@/modules/institutions/ui/copy-link";
 import { loadSchool } from "./load";
 import { SchoolNav } from "./school-nav";
 
@@ -23,6 +25,8 @@ export default async function SchoolPage({ params }: { params: Promise<{ schoolI
   const o = await schoolOverview(ctx, schoolId);
   const urgent = o.cases.filter((c) => c.status === "OVERDUE" || (c.next && dueSoon(c.next.dueAt)));
   const cicoActive = o.cico.filter((c) => c.status === "ACTIVE");
+  const link = (await myOrgLinks(ctx)).find((l) => l.kind === "SCHOOL" && l.name === school.name);
+  const base = (process.env.APP_URL ?? "").replace(/\/$/, "");
 
   return (
     <div>
@@ -101,6 +105,16 @@ export default async function SchoolPage({ params }: { params: Promise<{ schoolI
           )}
         </Card>
       </div>
+      {link && (
+        <Card className="mt-6">
+          <CardTitle>Enlace de convenio del colegio</CardTitle>
+          <CardDescription>
+            Para comunicaciones a apoderados: lleva al tamizaje de Koinonos con el colegio ya marcado. El colegio no sabe quién lo usa.
+            Para un caso con protocolo abierto, usa mejor un código Fast-Track: da prioridad en la evaluación.
+          </CardDescription>
+          <div className="mt-3"><CopyLink url={`${base}/c/${link.access_slug}`} /></div>
+        </Card>
+      )}
     </div>
   );
 }

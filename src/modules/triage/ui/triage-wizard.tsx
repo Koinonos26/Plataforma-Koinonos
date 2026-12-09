@@ -432,7 +432,8 @@ function childSteps(age: number | undefined): Step[] {
   return s;
 }
 
-export function TriageWizard({ entryChannel }: { entryChannel: EntryChannel }) {
+/** institution: enlace de convenio /c/<slug> ya validado en el servidor. */
+export function TriageWizard({ entryChannel, institution }: { entryChannel: EntryChannel; institution?: { slug: string; name: string } }) {
   const [step, setStep] = useState(0);
   const [d, setD] = useState<Draft>(emptyDraft);
   const [result, setResult] = useState<TriageResult | null>(null);
@@ -456,7 +457,7 @@ export function TriageWizard({ entryChannel }: { entryChannel: EntryChannel }) {
     setError(null);
     try {
       const r = await api<{ result: TriageResult }>("/api/triage", {
-        body: { answers: toAnswers(draft), insurance: draft.insurance ?? "NONE", entryChannel },
+        body: { answers: toAnswers(draft), insurance: draft.insurance ?? "NONE", entryChannel, institution: institution?.slug },
       });
       setResult(r.result);
       requestAnimationFrame(() => headingRef.current?.focus());
@@ -477,6 +478,11 @@ export function TriageWizard({ entryChannel }: { entryChannel: EntryChannel }) {
 
   return (
     <Card className="mx-auto max-w-2xl">
+      {institution && step === 0 && (
+        <p className="mb-4 rounded-[0.625rem] bg-koinonos-tint-accent px-4 py-3 text-sm">
+          Ingresas por el convenio con <strong>{institution.name}</strong>. La institución no sabrá que hiciste este tamizaje ni verá tus respuestas.
+        </p>
+      )}
       <Progress value={step + 1} max={Math.max(steps.length, 2)} label="Paso" />
       <h1 ref={headingRef} tabIndex={-1} className="mt-5 font-display text-2xl font-bold outline-none">{current.title}</h1>
       {current.intro && <p className="mt-2 text-koinonos-primary/80">{current.intro}</p>}

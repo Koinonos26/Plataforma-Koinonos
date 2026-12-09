@@ -7,6 +7,9 @@ import { can } from "@/lib/security/rbac";
 import { getSession } from "@/modules/identity/infrastructure/next-session";
 import { mySchools } from "@/modules/education/application/school-service";
 import { segmentLabel } from "@/modules/education/domain/school";
+import { myOrgLinks } from "@/modules/institutions/application/institution-service";
+import { orgKindLabel, type OrgKind } from "@/modules/institutions/domain/origins";
+import { CopyLink } from "@/modules/institutions/ui/copy-link";
 
 export const metadata: Metadata = { title: "Portal institucional" };
 
@@ -17,6 +20,8 @@ export default async function InstitucionalPage() {
   const schools = can(s.role, "school.dashboard") ? await mySchools(ctx) : [];
   if (s.role === "SCHOOL_COORD" && schools.length === 1) redirect(`/institucional/colegios/${schools[0]!.id}`);
   const orgs = can(s.role, "org.idok.dashboard");
+  const links = await myOrgLinks(ctx);
+  const base = (process.env.APP_URL ?? "").replace(/\/$/, "");
 
   return (
     <div className="space-y-6">
@@ -46,6 +51,26 @@ export default async function InstitucionalPage() {
           <CardTitle>Organizaciones</CardTitle>
           <CardDescription>Encuestas IDOK-42 y bolsas de atención.</CardDescription>
           <p className="mt-3"><Link href="/institucional/organizaciones" className="font-semibold underline">Ver organizaciones</Link></p>
+        </Card>
+      )}
+      {links.length > 0 && (
+        <Card>
+          <CardTitle>Enlaces de convenio</CardTitle>
+          <CardDescription>
+            Compártelos con estudiantes, familias o trabajadores. Llevan al tamizaje de Koinonos con el convenio ya marcado.
+            La institución no sabe quién los usa ni ve respuestas.
+          </CardDescription>
+          <ul className="mt-4 divide-y divide-koinonos-border">
+            {links.map((l) => (
+              <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <span>
+                  <span className="font-semibold">{l.name}</span>{" "}
+                  <Badge>{orgKindLabel[l.kind as OrgKind] ?? l.kind}</Badge>
+                </span>
+                <CopyLink url={`${base}/c/${l.access_slug}`} />
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
     </div>
