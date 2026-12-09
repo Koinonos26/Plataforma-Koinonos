@@ -128,7 +128,7 @@ export async function getCampaign(ctx: OrgCtx, campaignId: string) {
     const [p] = await tx.$queryRaw<{ n: number }[]>`SELECT org_anonymous.idok_progress(${id}::uuid) AS n`;
     const opens = dayKey(c.opensOn), closes = dayKey(c.closesOn);
     return {
-      id: c.id, title: c.title, clientName: org?.name ?? "—", opensOn: opens, closesOn: closes, includesPastoral: c.includesPastoral,
+      id: c.id, title: c.title, clientId: c.clientRef, clientName: org?.name ?? "—", opensOn: opens, closesOn: closes, includesPastoral: c.includesPastoral,
       qrToken: "qrToken" in c ? (c.qrToken as string) : null, units: c.units, responses: p?.n ?? 0,
       instrumentVersion: c.instrumentVersion, calibrationStatus: c.calibrationStatus as CalibrationStatus,
       status: campaignStatus(opens, closes, chileToday()),

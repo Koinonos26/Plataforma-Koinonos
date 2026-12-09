@@ -9,6 +9,10 @@ import { campaignReport, getCampaign, IdokError } from "@/modules/org-idok/appli
 import { bandLabel, blockLabel, calibrationNote, idokBlocks, type Band } from "@/modules/org-idok/domain/idok";
 import { idok42 } from "@/config/koinonos.config";
 import { RotateTokenButton, UnitMergeForm } from "@/modules/org-idok/ui/org-forms";
+import { suggestActions } from "@/modules/org-idok/domain/suggestions";
+import { SuggestionsCard } from "@/modules/org-idok/ui/suggestions-card";
+import { bagSummary } from "@/modules/pastoral-pae/application/bag-service";
+import { enabledPrograms } from "@/modules/ola1/application/programs-service";
 
 export const metadata: Metadata = { title: "Encuesta IDOK-42" };
 
@@ -24,6 +28,13 @@ export default async function CampanaPage({ params }: { params: Promise<{ campai
   const staff = c.qrToken !== null;
   const report = await campaignReport(ctx, campaignId).catch((e) => (e instanceof IdokError ? e.message : Promise.reject(e)));
   const url = c.qrToken ? `${process.env.APP_URL ?? ""}/e/${c.qrToken}` : null;
+  let suggestions = null;
+  if (typeof report !== "string" && report.groups.length > 0) {
+    const [bags, programs] = await Promise.all([bagSummary(ctx, c.clientId).catch(() => []), enabledPrograms()]);
+    const today = new Date().toISOString().slice(0, 10);
+    const bagCreditsLeft = bags.filter((b) => b.validUntil >= today).reduce((a, b) => a + b.creditsLeft, 0);
+    suggestions = suggestActions(report.groups, { bagCreditsLeft, programs });
+  }
 
   return (
     <div className="space-y-6">
@@ -94,6 +105,8 @@ export default async function CampanaPage({ params }: { params: Promise<{ campai
             </>
           )}
       </Card>
+
+      {suggestions && <SuggestionsCard items={suggestions} supportEmail={process.env.SUPPORT_EMAIL ?? null} />}
 
       {staff && c.units.length > 1 && (
         <Card>
