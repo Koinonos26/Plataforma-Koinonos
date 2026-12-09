@@ -29,6 +29,8 @@ export interface Harness {
   admin: pg.Client;
   /** URL del usuario de aplicación (miembro de koinonos_app) para Prisma. */
   appUrl: string;
+  /** URL del usuario de procesos programados (miembro de koinonos_jobs). */
+  jobsUrl: string;
   connect(kind: "app" | "jobs" | "survey"): Promise<pg.Client>;
   teardown(): Promise<void>;
 }
@@ -63,6 +65,7 @@ export async function createHarness(): Promise<Harness> {
   return {
     admin,
     appUrl: withDb(ADMIN_URL, DB_NAME, users.app),
+    jobsUrl: withDb(ADMIN_URL, DB_NAME, users.jobs),
     async connect(kind) {
       const c = new pg.Client({ connectionString: withDb(ADMIN_URL!, DB_NAME, users[kind]) });
       await c.connect();

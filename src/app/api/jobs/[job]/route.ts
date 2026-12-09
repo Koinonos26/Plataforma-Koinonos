@@ -6,8 +6,9 @@ import { ola1Jobs } from "@/modules/ola1/application/jobs";
 import { monthlyJobs } from "@/modules/retention/application/monthly-jobs";
 import { paymentJobs } from "@/modules/payments/application/jobs";
 import { billingJobs } from "@/modules/billing-sii/application/jobs";
+import { agentJobs } from "@/modules/agent/application/daily-report";
 
-const jobs = { ...retentionJobs, ...educationJobs, ...ola1Jobs, ...monthlyJobs, ...paymentJobs, ...billingJobs } as const;
+const jobs = { ...retentionJobs, ...educationJobs, ...ola1Jobs, ...monthlyJobs, ...paymentJobs, ...billingJobs, ...agentJobs } as const;
 type JobName = keyof typeof jobs;
 
 /**
@@ -30,6 +31,7 @@ type JobName = keyof typeof jobs;
  *   POST /api/jobs/dte-dispatch       cada 5 min    (folio CAF, timbre, envío al proveedor DTE y contingencia)
  *   POST /api/jobs/caf-alert          diario, 08:00 Chile (folios bajo el 15 %)
  *   POST /api/jobs/f29-draft          diario, 07:00 Chile (borrador F29 del mes anterior)
+ *   POST /api/jobs/agent-daily        diario, 08:00 Chile (informe del agente de gestión, solo lectura)
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ job: string }> }) {
   const secret = process.env.JOBS_SECRET;

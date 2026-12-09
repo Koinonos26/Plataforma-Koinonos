@@ -30,7 +30,7 @@ const JOBS = [
   ["rom", "0 * * * *"], ["late-cancel", "5 * * * *"], ["release-held", "10 * * * *"], ["craft-settle", "15 * * * *"],
   ["pat-charge", "20 * * * *"], ["protocols-overdue", "25 * * * *"],
   ["f29-draft", "0 10 * * *"], ["caf-alert", "0 11 * * *"], ["rx-expiry", "0 12 * * *"], ["inactivity", "0 13 * * *"],
-  ["referrals-expire", "30 9 * * *"], ["sep-folders", "0 9 1 * *"],
+  ["referrals-expire", "30 9 * * *"], ["agent-daily", "0 11 * * *"], ["sep-folders", "0 9 1 * *"],
 ];
 
 async function scheduleJobs(db, secret) {

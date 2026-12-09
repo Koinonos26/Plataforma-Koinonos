@@ -2160,3 +2160,23 @@ model SpecialistPayoutAccount {
   @@map("specialist_payout_accounts")
   @@schema("billing")
 }
+
+/// Ejecuciones del agente de gestión (etapa 1: informe diario de solo lectura).
+model AgentRun {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind         String   @default("DAILY_REPORT")
+  status       String
+  model        String?
+  snapshot     Json
+  reportMd     String?  @map("report_md")
+  inputTokens  Int?     @map("input_tokens")
+  outputTokens Int?     @map("output_tokens")
+  note         String?
+  requestedBy  String?  @map("requested_by") @db.Uuid
+  startedAt    DateTime @map("started_at") @db.Timestamptz(6)
+  finishedAt   DateTime @default(now()) @map("finished_at") @db.Timestamptz(6)
+
+  @@index([finishedAt(sort: Desc)], map: "agent_runs_recent_idx")
+  @@map("agent_runs")
+  @@schema("platform")
+}
