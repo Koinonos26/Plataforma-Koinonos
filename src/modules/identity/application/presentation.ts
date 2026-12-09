@@ -21,7 +21,7 @@ export interface DemoAccount {
   shows: string;
 }
 
-/** Cuentas que crea scripts/seed-demo.mjs, en el orden sugerido para presentar. */
+/** Cuentas que crean scripts/seed-demo*.mjs, en el orden sugerido para presentar. */
 export const DEMO_ACCOUNTS: DemoAccount[] = [
   { local: "paciente1", label: "Paciente (adulto)", area: "Portal del paciente", shows: "Planes y cuotas, pagos, consentimiento, citas y mediciones." },
   { local: "paciente2", label: "Paciente (Isapre)", area: "Portal del paciente", shows: "Mismo portal con previsión Isapre y otro plan." },
@@ -34,6 +34,8 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
   { local: "caso-alta", label: "Felipe Araya (alta)", area: "Casos de práctica", shows: "Plan terminado con buena evolución." },
   { local: "caso-pago-pendiente", label: "Sofía Vargas (cuota fallida)", area: "Casos de práctica", shows: "Segunda cuota rechazada con reintentos programados." },
   { local: "caso-fonasa", label: "Cristóbal Espinoza (Fonasa)", area: "Casos de práctica", shows: "Plan Comunidad Fonasa, adulto mayor." },
+  { local: "coordinador-colegio", label: "Coordinadora de convivencia escolar", area: "Instituciones: colegio", shows: "Colegio Los Aromos (demo): tamizaje por curso, CICO, protocolos y derivaciones Fast-Track (una ya usada por la familia de Martina)." },
+  { local: "rrhh-empresa", label: "Recursos Humanos de una empresa", area: "Instituciones: empresa", shows: "Constructora Cordillera (demo): IDOK-42 por área, bolsa de atención, Retorno al Trabajo de Ignacio y retainer de crisis." },
   { local: "psicologa1", label: "Psicóloga", area: "Portal clínico", shows: "Agenda, ficha clínica DS 41, evoluciones, alertas y sala de video." },
   { local: "psiquiatra-ij", label: "Psiquiatra infantojuvenil", area: "Portal clínico", shows: "Ficha y recetas (simple, retenida y cheque)." },
   { local: "finanzas", label: "Finanzas", area: "Administración", shows: "Liquidaciones a especialistas, boletas y facturas, F29." },
