@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { channelForKind, describeOrigin } from "@/modules/institutions/domain/origins";
+import { channelForKind, describeOrigin, isShareStatus, shareConsentText, shareStatusLabel } from "@/modules/institutions/domain/origins";
 import { TriageInput } from "@/modules/triage/domain/engine";
 
 describe("Puerta de entrada por institución", () => {
@@ -26,5 +26,23 @@ describe("Puerta de entrada por institución", () => {
     expect(rtw.text).toContain("autorizó informar");
     const conv = describeOrigin({ source: "CONVENIO", orgName: "Constructora Cordillera (demo)", orgKind: "COMPANY", detail: "CONVENIO_INSTITUCION", since });
     expect(conv.text).toBe("Constructora Cordillera (demo) · Enlace de convenio");
+  });
+});
+
+describe("retorno de estado a la institución", () => {
+  it("solo reconoce los tres estados permitidos", () => {
+    expect(["HORA_AGENDADA", "EN_ATENCION", "ALTA"].every(isShareStatus)).toBe(true);
+    expect(isShareStatus("NO_SHOW")).toBe(false);
+    expect(isShareStatus(null)).toBe(false);
+    expect(shareStatusLabel.EN_ATENCION).toBe("En atención");
+  });
+
+  it("el texto de autorización dice qué ve y qué no ve la institución", () => {
+    const t = shareConsentText("Colegio Los Aromos", false);
+    expect(t).toContain("Colegio Los Aromos verá solo su nombre");
+    expect(t).toMatch(/hora agendada, en atención o alta/);
+    expect(t).toMatch(/No verá fechas de sesión, profesional, diagnóstico/);
+    expect(t).toMatch(/retirar la autorización/);
+    expect(shareConsentText("Empresa", true)).toContain("tu nombre");
   });
 });

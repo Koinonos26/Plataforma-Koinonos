@@ -1979,6 +1979,24 @@ model CraftAttendance {
   @@schema("clinical_core")
 }
 
+/// Autorización del paciente (o su representante) para que una institución
+/// vea su estado de atención: HORA_AGENDADA, EN_ATENCION o ALTA. Se usa solo
+/// mediante funciones SQL (migración 1600).
+model InstitutionStatusShare {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId  String    @map("patient_id") @db.Uuid
+  orgId      String    @map("org_id") @db.Uuid
+  grantedBy  String    @map("granted_by") @db.Uuid
+  signerRole String    @map("signer_role")
+  grantedAt  DateTime  @default(now()) @map("granted_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedBy  String?   @map("revoked_by") @db.Uuid
+
+  @@index([orgId], map: "status_share_org_idx")
+  @@map("institution_status_shares")
+  @@schema("clinical_core")
+}
+
 /// #4 Retorno al Trabajo OMS (8 semanas, $585.000 por caso).
 model RtwCase {
   id                   String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

@@ -20,7 +20,7 @@ import { fieldLabel, type NoteFormat } from "@/modules/clinical/ui/note-fields";
 import { getEpisodeView } from "@/modules/clinical/application/episode-service";
 import { processSteps } from "@/modules/clinical/domain/episodes";
 import { EpisodePanel, ProcessSummary } from "@/modules/clinical/ui/episode-panel";
-import { patientOrigins } from "@/modules/institutions/application/institution-service";
+import { patientOrigins, patientStatusShares } from "@/modules/institutions/application/institution-service";
 import { describeOrigin } from "@/modules/institutions/domain/origins";
 
 export const metadata: Metadata = { title: "Ficha clínica" };
@@ -51,7 +51,7 @@ export default async function FichaPage({ params, searchParams }: { params: Prom
     throw e;
   }
   const p = chart.patient;
-  const [view, origins] = await Promise.all([getEpisodeView(ctx, id), patientOrigins(ctx, id).then((r) => r.map(describeOrigin))]);
+  const [view, origins, shares] = await Promise.all([getEpisodeView(ctx, id), patientOrigins(ctx, id).then((r) => r.map(describeOrigin)), patientStatusShares(ctx, id)]);
   const ep = view.episode;
   const steps = processSteps({
     consentComplete: chart.consentComplete,
@@ -116,7 +116,7 @@ export default async function FichaPage({ params, searchParams }: { params: Prom
 
       <ProcessSummary steps={steps} reason={ep?.reason ?? null} openedAt={ep?.openedAt ?? null} />
 
-      {origins.length > 0 && (
+      {(origins.length > 0 || shares.length > 0) && (
         <Card>
           <CardTitle>Cómo llegó</CardTitle>
           <CardDescription>Institución o programa por el que ingresó. La institución no ve la ficha.</CardDescription>
@@ -128,6 +128,13 @@ export default async function FichaPage({ params, searchParams }: { params: Prom
               </li>
             ))}
           </ul>
+          {shares.length > 0 && (
+            <p className="mt-3 border-t border-koinonos-border pt-3 text-sm">
+              <span className="font-semibold">Retorno de estado autorizado:</span>{" "}
+              {shares.map((x) => `${x.orgName} (por ${x.signerRole === "GUARDIAN" ? "su representante" : "el paciente"}, ${fmtDate(x.grantedAt)})`).join("; ")}.
+              {" "}Esa institución ve solo si tiene hora agendada, está en atención o fue dado de alta.
+            </p>
+          )}
         </Card>
       )}
 

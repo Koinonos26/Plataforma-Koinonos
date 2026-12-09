@@ -306,6 +306,41 @@ async function main() {
         [org.id, retainer.id, psicologo]);
       console.log(`Instituciones de práctica: empresa creada (${e.name}), bolsa N° ${bag.public_number}.`);
     });
+
+    // ------------------------------------------------------------ Retorno de estado (paso 3)
+    // Corre en cada build: agrega solo lo que falte, aunque las instituciones ya existieran.
+    await asAdmin(async () => {
+      const schoolOrg = (await one(`SELECT id FROM platform.organizations WHERE access_slug = $1`, [COLEGIO.slug]))?.id;
+      const companyOrg = (await one(`SELECT id FROM platform.organizations WHERE access_slug = $1`, [EMPRESA.slug]))?.id;
+      if (!schoolOrg || !companyOrg) return;
+      const userOf = async (local) => (await one(`SELECT id FROM platform.users WHERE email = $1`, [`${local}@${DOMAIN}`]))?.id;
+      // Felipe Araya (caso de alta) llegó por el enlace de convenio de la empresa.
+      const felipe = await patientByRut("10.987.654-3");
+      if (felipe) {
+        await db.query(
+          `UPDATE clinical_core.triage_sessions SET origin_org_id = $2, entry_channel = 'CONVENIO_INSTITUCION'
+            WHERE patient_id = $1 AND origin_org_id IS NULL`, [felipe, companyOrg]);
+      }
+      const shares = [
+        // Martina: la madre autoriza al colegio (estado esperado: en atención).
+        { patient: await patientByRut("23.456.789-0"), org: schoolOrg, by: await userOf("apoderada-castillo"), role: "GUARDIAN" },
+        // Ignacio: autoriza a la empresa (en atención).
+        { patient: await patientByRut("14.567.890-1"), org: companyOrg, by: await userOf("caso-mejora"), role: "PATIENT" },
+        // Felipe: autoriza a la empresa (alta).
+        { patient: felipe, org: companyOrg, by: await userOf("caso-alta"), role: "PATIENT" },
+      ];
+      let added = 0;
+      for (const x of shares) {
+        if (!x.patient || !x.by) continue;
+        const r = await db.query(
+          `INSERT INTO clinical_core.institution_status_shares (patient_id, org_id, granted_by, signer_role, granted_at)
+           SELECT $1, $2, $3, $4, now() - interval '6 days'
+            WHERE NOT EXISTS (SELECT 1 FROM clinical_core.institution_status_shares WHERE patient_id = $1 AND org_id = $2)`,
+          [x.patient, x.org, x.by, x.role]);
+        added += r.rowCount ?? 0;
+      }
+      if (added) console.log(`Instituciones de práctica: ${added} autorizaciones de retorno de estado.`);
+    });
   } finally {
     await db.end();
   }

@@ -14,6 +14,8 @@ import { ActionButton } from "@/modules/clinical/ui/action-button";
 import { fmtDateTime } from "@/shared/lib/format";
 import { caminoMessage } from "@/modules/patient-portal/domain/rom";
 import { plans, type PlanCode } from "@/config/koinonos.config";
+import { myStatusShares } from "@/modules/institutions/application/institution-service";
+import { StatusShareCard } from "@/modules/institutions/ui/status-share-card";
 
 export const metadata: Metadata = { title: "Mi camino" };
 
@@ -33,7 +35,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
     );
   }
 
-  const [o, notices] = await Promise.all([portalOverview(ctx, patient.id), listNotifications(ctx, patient.id)]);
+  const [o, notices, shares] = await Promise.all([portalOverview(ctx, patient.id), listNotifications(ctx, patient.id), myStatusShares(ctx, patient.id)]);
   const chosen = sp.plan && sp.plan in plans ? (sp.plan as PlanCode) : null;
 
   return (
@@ -74,6 +76,8 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
           </ul>
         </Card>
       )}
+
+      <StatusShareCard patientId={patient.id} isSelf={patient.isSelf} shares={shares} />
 
       {o.pendingRom.length > 0 && (
         <Card>

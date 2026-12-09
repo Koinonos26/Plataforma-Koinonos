@@ -76,3 +76,33 @@ export function describeOrigin(o: OriginRow): OriginView {
     }
   }
 }
+
+/* -------------------------------------------------------------------------- */
+/* Paso 3: retorno de estado a la institución                                  */
+/* -------------------------------------------------------------------------- */
+
+/** Los únicos estados que una institución puede ver, con autorización vigente. */
+export type ShareStatus = "HORA_AGENDADA" | "EN_ATENCION" | "ALTA";
+
+export const shareStatusLabel: Record<ShareStatus, string> = {
+  HORA_AGENDADA: "Hora agendada",
+  EN_ATENCION: "En atención",
+  ALTA: "Alta",
+};
+
+export const shareStatusHelp: Record<ShareStatus, string> = {
+  HORA_AGENDADA: "Tiene una primera hora reservada.",
+  EN_ATENCION: "Ya inició sus sesiones.",
+  ALTA: "Terminó su proceso de atención.",
+};
+
+export function isShareStatus(s: unknown): s is ShareStatus {
+  return s === "HORA_AGENDADA" || s === "EN_ATENCION" || s === "ALTA";
+}
+
+/** Texto de la autorización que lee el paciente o su representante. */
+export function shareConsentText(orgName: string, isSelf: boolean): string {
+  const quien = isSelf ? "tu" : "su";
+  return `${orgName} verá solo ${quien} nombre y uno de estos estados: hora agendada, en atención o alta. ` +
+    `No verá fechas de sesión, profesional, diagnóstico, respuestas ni lo conversado. Puedes retirar la autorización cuando quieras.`;
+}
