@@ -311,3 +311,9 @@ Migración `20261209001500_institution_entry`. Pruebas: `tests/db/institutions.t
   - **Trabajadores**: lo que el sostenedor ya ve como cliente (IDOK-42, bolsas, crisis y cantidad de estados de atención autorizados), resumido con enlaces al detalle.
 - El sostenedor no ve el estado de atención de estudiantes: ese retorno es solo para el colegio que la familia autorizó (§12.3).
 - Seed de staging: Fundación Educacional Cordillera (demo), con Colegio Los Aromos y Colegio Valle Verde, cuenta `sostenedor@demo`.
+
+### 12.5 IDOK-42 sugiere acciones del catálogo (paso 5)
+
+- `src/modules/org-idok/domain/suggestions.ts`: reglas puras y provisorias. Bloque en rojo → acción principal: Agotamiento → difundir la bolsa vigente (o contratarla) y Retorno al Trabajo; AWS-12 → taller de carga y diseño del trabajo; HoL-8 → taller de liderazgo humilde; Rumor/Ley Karin → revisión de clima y protocolo, y Crisis y Duelo solo si hubo un evento crítico; rama pastoral → bolsa PAE pastoral. Solo amarillo → una charla preventiva y repetir la encuesta en 6 meses.
+- Usa solo los grupos que el reporte ya muestra (k ≥ 5) y no sugiere programas con su interruptor apagado. Precios desde `ola1` del config; los talleres quedan "a cotizar".
+- Se muestra en la página de la encuesta (`Acciones sugeridas`), para RR.HH., el sostenedor y ADMIN.
