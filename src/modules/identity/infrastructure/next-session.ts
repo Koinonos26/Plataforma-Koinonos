@@ -12,6 +12,7 @@ import { RateLimitedError } from "@/lib/security/rate-limit";
 import { AuthError, authService, type RequestMeta, type SessionTokens } from "../application/auth-service";
 import { AgendaError } from "@/modules/scheduling/application/db-errors";
 import { ChartError } from "@/modules/clinical/application/chart-service";
+import { EpisodeError } from "@/modules/clinical/application/episode-service";
 import { FeaNotConfiguredError } from "@/lib/fea/provider";
 import { FhirExportError } from "@/modules/clinical/application/fhir-export";
 import { SchoolError } from "@/modules/education/application/school-service";
@@ -97,6 +98,18 @@ const chartMessages: Record<ChartError["code"], [number, string]> = {
   FEA_NOT_REQUIRED: [409, "La receta simple no requiere firma electrónica avanzada."],
   ALREADY_SIGNED: [409, "La receta ya tiene firma electrónica avanzada."],
 };
+const episodeMessages: Record<EpisodeError["code"], [number, string]> = {
+  NOT_FOUND: [404, "No encontramos el episodio o no tienes relación de cuidado con este paciente."],
+  EPISODE_ALREADY_OPEN: [409, "Este paciente ya tiene un episodio de atención abierto."],
+  EPISODE_CLOSED: [409, "El episodio está cerrado. Abre uno nuevo para seguir registrando."],
+  DRAFT_BY_OTHER: [409, "Otro profesional del equipo tiene un borrador abierto. Pídele que lo firme antes de escribir uno nuevo."],
+  FORMULATION_INCOMPLETE: [422, "Para firmar, completa el problema actual, los factores que lo mantienen y la hipótesis integradora."],
+  PLAN_INTERVENTIONS: [422, "Para firmar el plan, describe las intervenciones previstas."],
+  PLAN_AGREEMENT: [422, "Para firmar el plan, confirma que lo acordaste con el paciente."],
+  PLAN_GOALS: [422, "Para firmar el plan, agrega al menos un objetivo en curso."],
+  GOAL_LIMIT: [409, "Ya hay 3 objetivos en curso. Cierra uno antes de agregar otro."],
+  GOAL_CLOSED: [409, "Ese objetivo ya está cerrado."],
+};
 const fhirStatus: Record<FhirExportError["code"], number> = { NOT_FOUND: 404, NO_EXPORT: 404, INVALID_BUNDLE: 500, NOT_EXPORTABLE: 409, ALREADY_CLOSED: 409 };
 
 /** Respuesta JSON uniforme para errores conocidos; el resto es 500 sin detalle. */
@@ -120,6 +133,10 @@ export function errorResponse(e: unknown): NextResponse {
   }
   if (e instanceof ChartError) {
     const [status, message] = chartMessages[e.code];
+    return NextResponse.json({ error: e.code, message }, { status });
+  }
+  if (e instanceof EpisodeError) {
+    const [status, message] = episodeMessages[e.code];
     return NextResponse.json({ error: e.code, message }, { status });
   }
   if (e instanceof SchoolError || e instanceof IdokError || e instanceof BagError || e instanceof SettlementError) {

@@ -202,6 +202,29 @@ enum AppointmentStatus {
   @@schema("clinical_core")
 }
 
+enum EpisodeStatus {
+  OPEN
+  CLOSED
+
+  @@schema("clinical_core")
+}
+
+enum ClinicalDocStatus {
+  DRAFT
+  SIGNED
+
+  @@schema("clinical_core")
+}
+
+enum GoalStatus {
+  ACTIVE
+  ACHIEVED
+  PARTIAL
+  DROPPED
+
+  @@schema("clinical_core")
+}
+
 enum NoteStatus {
   DRAFT
   SIGNED
@@ -842,6 +865,8 @@ model ClinicalNote {
   id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   patientId     String             @map("patient_id") @db.Uuid
   appointmentId String?            @map("appointment_id") @db.Uuid
+  /// Episodio abierto al momento de escribir la evolución.
+  episodeId     String?            @map("episode_id") @db.Uuid
   authorId      String             @map("author_id") @db.Uuid
   format        NoteFormat
   status        NoteStatus         @default(DRAFT)
@@ -858,6 +883,81 @@ model ClinicalNote {
 
   @@index([patientId, createdAt])
   @@map("clinical_notes")
+  @@schema("clinical_core")
+}
+
+/// Episodio de atención: agrupa ingreso, formulación, plan, sesiones y alta.
+/// Un solo episodio abierto por paciente (índice parcial en la base).
+model CareEpisode {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId   String        @map("patient_id") @db.Uuid
+  openedBy    String        @map("opened_by") @db.Uuid
+  status      EpisodeStatus @default(OPEN)
+  reasonEnc   Bytes         @map("reason_enc")
+  openedAt    DateTime      @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedAt    DateTime?     @map("closed_at") @db.Timestamptz(6)
+  closeReason String?       @map("close_reason")
+
+  @@unique([id, patientId], map: "care_episodes_id_patient")
+  @@index([patientId, openedAt(sort: Desc)], map: "care_episodes_patient_idx")
+  @@map("care_episodes")
+  @@schema("clinical_core")
+}
+
+/// Formulación de caso, versionada. Una versión firmada no cambia.
+model CaseFormulation {
+  id            String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  episodeId     String            @map("episode_id") @db.Uuid
+  patientId     String            @map("patient_id") @db.Uuid
+  version       Int               @db.SmallInt
+  authorId      String            @map("author_id") @db.Uuid
+  status        ClinicalDocStatus @default(DRAFT)
+  contentEnc    Bytes             @map("content_enc")
+  contentSha256 String            @map("content_sha256") @db.Char(64)
+  keyVersion    Int               @default(1) @map("key_version")
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
+  signedAt      DateTime?         @map("signed_at") @db.Timestamptz(6)
+
+  @@unique([episodeId, version], map: "case_formulations_version")
+  @@map("case_formulations")
+  @@schema("clinical_core")
+}
+
+/// Plan de tratamiento clínico, versionado (distinto del CarePlan comercial).
+model TreatmentPlan {
+  id            String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  episodeId     String            @map("episode_id") @db.Uuid
+  patientId     String            @map("patient_id") @db.Uuid
+  version       Int               @db.SmallInt
+  authorId      String            @map("author_id") @db.Uuid
+  status        ClinicalDocStatus @default(DRAFT)
+  contentEnc    Bytes             @map("content_enc")
+  contentSha256 String            @map("content_sha256") @db.Char(64)
+  keyVersion    Int               @default(1) @map("key_version")
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
+  signedAt      DateTime?         @map("signed_at") @db.Timestamptz(6)
+
+  @@unique([episodeId, version], map: "treatment_plans_version")
+  @@map("treatment_plans")
+  @@schema("clinical_core")
+}
+
+/// Objetivo terapéutico con criterio observable. Máximo 3 activos por episodio.
+model TreatmentGoal {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  episodeId    String     @map("episode_id") @db.Uuid
+  patientId    String     @map("patient_id") @db.Uuid
+  createdBy    String     @map("created_by") @db.Uuid
+  titleEnc     Bytes      @map("title_enc")
+  criterionEnc Bytes      @map("criterion_enc")
+  status       GoalStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  closedAt     DateTime?  @map("closed_at") @db.Timestamptz(6)
+
+  @@index([episodeId, createdAt], map: "treatment_goals_episode_idx")
+  @@map("treatment_goals")
   @@schema("clinical_core")
 }
 

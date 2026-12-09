@@ -11,7 +11,7 @@
  * - Nombre y RUT se guardan como 0x00 + texto: en pruebas se muestran tal cual,
  *   en producción ese sobre es inválido y no se puede leer.
  */
-import { randomBytes, scrypt as scryptCb } from "node:crypto";
+import { createHash, randomBytes, scrypt as scryptCb } from "node:crypto";
 import { promisify } from "node:util";
 import pg from "pg";
 
@@ -77,6 +77,119 @@ export const CASOS = [
     plan: ["FONASA", "ACTIVE", [103_334, 103_333, 103_333], 1, "WEBPAY_PLUS"], sessions: { done: 2, next: 2 },
     note: "Plan Comunidad Fonasa, adulto mayor." },
 ];
+
+/* -------------------------------------------------------------------------- */
+/* Ficha unificada: episodio, formulación, objetivos y plan de cada caso       */
+/* -------------------------------------------------------------------------- */
+
+/** Igual que canonicalJson de src/modules/clinical/domain/notes.ts (la huella debe coincidir). */
+const canonicalJson = (v) => {
+  if (v === null || typeof v !== "object") return JSON.stringify(v);
+  if (Array.isArray(v)) return `[${v.map(canonicalJson).join(",")}]`;
+  return `{${Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, x]) => `${JSON.stringify(k)}:${canonicalJson(x)}`).join(",")}}`;
+};
+const sha = (v) => createHash("sha256").update(canonicalJson(v), "utf8").digest("hex");
+
+/**
+ * Estado del proceso terapéutico de cada caso. Fechas en días desde hoy
+ * (negativo = pasado). signedDaysAgo null = borrador.
+ */
+export const EPISODIOS = {
+  "caso-mejora": {
+    reason: "Desde que cambié de jefatura no duermo, ando irritable y siento que no doy más en el trabajo.",
+    formulation: { signedDaysAgo: 46, content: {
+      presenting: "Síntomas depresivos moderados (PHQ-9 18) con insomnio de conciliación e irritabilidad, de 4 meses de evolución, que afectan su desempeño laboral y la relación con su pareja.",
+      predisposing: "Estilo perfeccionista desde la adolescencia; padre exigente. Episodio depresivo leve a los 28 años, sin tratamiento.",
+      precipitating: "Cambio de jefatura con aumento de metas y críticas públicas en reuniones.",
+      perpetuating: "Rumiación nocturna sobre el trabajo, uso del celular hasta tarde, abandono del deporte y aislamiento de amigos.",
+      protective: "Pareja contenedora, buena adherencia a sesiones, participación en su comunidad de fe.",
+      hypothesis: "La crítica pública activó una creencia de insuficiencia que la rumiación y el retiro de actividades gratificantes mantienen; recuperar rutinas de sueño y actividad y trabajar la creencia debería bajar los síntomas.",
+    } },
+    goals: [
+      { title: "Volver a dormir de corrido", criterion: "Duerme 6 horas o más, 5 noches por semana, durante 1 mes", daysAgo: 44, status: "ACHIEVED", closedDaysAgo: 4 },
+      { title: "Retomar el fútbol con amigos", criterion: "Juega al menos una vez por semana durante 4 semanas", daysAgo: 44 },
+      { title: "Responder a las críticas de mi jefe sin quedarme pegado días", criterion: "Lo conversa en sesión en menos de 48 horas y no rumia más de una noche", daysAgo: 44 },
+    ],
+    plan: { signedDaysAgo: 44, content: {
+      interventions: "Terapia cognitivo-conductual: higiene del sueño y control de estímulos (sesiones 2 a 4), activación conductual (4 a 7) y reestructuración de la creencia de insuficiencia (6 a 10). Ensayo de respuestas asertivas.",
+      frequency: "WEEKLY", estimatedSessions: 12, measures: ["PHQ9", "GAD7"], otherMeasures: "", agreedWithPatient: true,
+    } },
+  },
+  "caso-deterioro": {
+    reason: "Me cuesta levantarme y todo me da lo mismo, desde que mi mamá se enfermó.",
+    formulation: { signedDaysAgo: 30, content: {
+      presenting: "Ánimo bajo y anhedonia leve (PHQ-9 8) asociados a sobrecarga como cuidadora principal de su madre.",
+      predisposing: "Hija mayor, rol de cuidadora desde la infancia.",
+      precipitating: "Diagnóstico de enfermedad de Parkinson de la madre hace 6 meses.",
+      perpetuating: "Asume sola todos los cuidados, no pide ayuda a sus hermanos y dejó sus espacios personales.",
+      protective: "Trabajo estable, vínculo cercano con una amiga.",
+      hypothesis: "La sobrecarga de cuidado sin redistribución de tareas mantiene el agotamiento; repartir el cuidado y recuperar espacios propios debería frenar el deterioro.",
+    } },
+    goals: [
+      { title: "Repartir el cuidado de mi mamá con mis hermanos", criterion: "Al menos 2 días por semana a cargo de otro familiar", daysAgo: 29 },
+      { title: "Tener un espacio para mí", criterion: "Una actividad personal semanal durante 4 semanas", daysAgo: 29 },
+    ],
+    plan: { signedDaysAgo: 28, content: {
+      interventions: "Psicoeducación sobre sobrecarga del cuidador, resolución de problemas para redistribuir tareas, sesión familiar con hermanos y activación conductual.",
+      frequency: "WEEKLY", estimatedSessions: 8, measures: ["PHQ9"], otherMeasures: "Escala de sobrecarga de Zarit", agreedWithPatient: true,
+    } },
+  },
+  "caso-fonasa": {
+    reason: "Desde que jubilé me siento inútil y paso todo el día en la casa.",
+    formulation: { signedDaysAgo: null, content: {
+      presenting: "Ánimo bajo leve tras la jubilación, con pérdida de rutinas y de sentido.",
+      predisposing: "", precipitating: "Jubilación hace 5 meses.", perpetuating: "", protective: "Esposa y nietos cercanos.", hypothesis: "",
+    } },
+  },
+  "caso-pago-pendiente": { reason: "Tengo ataques de angustia en el metro y ya no quiero salir." },
+  "apoderada-castillo": { reason: "Mi hija no quiere ir al colegio y se encierra en su pieza (madre). No me entienden (Martina)." },
+};
+
+async function seedEpisodes(db) {
+  let made = 0;
+  for (const c of CASOS) {
+    const spec = EPISODIOS[c.local];
+    if (!spec) continue;
+    const pat = (await db.query(`SELECT id FROM clinical_core.patients WHERE rut_hash = encode(sha256(convert_to('demo:' || $1, 'UTF8')), 'hex')`, [c.rut])).rows[0];
+    if (!pat) continue;
+    if ((await db.query(`SELECT 1 FROM clinical_core.care_episodes WHERE patient_id = $1`, [pat.id])).rowCount) continue;
+    const pro = (await db.query(
+      `SELECT p.id FROM clinical_core.care_team_members t JOIN clinical_core.practitioners p ON p.id = t.practitioner_id
+        WHERE t.patient_id = $1 ORDER BY t.is_lead DESC LIMIT 1`, [pat.id])).rows[0];
+    if (!pro) continue;
+    const first = (await db.query(`SELECT min(starts_at) AS t FROM clinical_core.appointments WHERE patient_id = $1`, [pat.id])).rows[0].t;
+    const openedAt = new Date((first ? new Date(first).getTime() : Date.now()) - 2 * 864e5);
+    const ago = (d) => new Date(Date.now() - d * 864e5);
+    await db.query("BEGIN");
+    try {
+      const ep = (await db.query(
+        `INSERT INTO clinical_core.care_episodes (patient_id, opened_by, reason_enc, opened_at) VALUES ($1, $2, $3, $4) RETURNING id`,
+        [pat.id, pro.id, placeholder(spec.reason), openedAt])).rows[0].id;
+      const doc = async (table, d) => {
+        await db.query(
+          `INSERT INTO clinical_core.${table} (episode_id, patient_id, version, author_id, status, content_enc, content_sha256, created_at, updated_at, signed_at)
+           VALUES ($1, $2, 1, $3, $4, $5, $6, $7, $7, $8)`,
+          [ep, pat.id, pro.id, d.signedDaysAgo == null ? "DRAFT" : "SIGNED", placeholder(JSON.stringify(d.content)), sha(d.content),
+            ago(d.signedDaysAgo ?? 1), d.signedDaysAgo == null ? null : ago(d.signedDaysAgo)]);
+      };
+      if (spec.formulation) await doc("case_formulations", spec.formulation);
+      for (const g of spec.goals ?? []) {
+        const row = (await db.query(
+          `INSERT INTO clinical_core.treatment_goals (episode_id, patient_id, created_by, title_enc, criterion_enc, created_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+          [ep, pat.id, pro.id, placeholder(g.title), placeholder(g.criterion), ago(g.daysAgo)])).rows[0].id;
+        if (g.status) await db.query(`UPDATE clinical_core.treatment_goals SET status = $2, closed_at = $3 WHERE id = $1`, [row, g.status, ago(g.closedDaysAgo ?? 0)]);
+      }
+      if (spec.plan) await doc("treatment_plans", spec.plan);
+      await db.query(`UPDATE clinical_core.clinical_notes SET episode_id = $1 WHERE patient_id = $2 AND episode_id IS NULL AND status = 'DRAFT'`, [ep, pat.id]);
+      await db.query("COMMIT");
+      made++;
+    } catch (e) {
+      await db.query("ROLLBACK").catch(() => undefined);
+      console.warn(`Casos de práctica: no se pudo crear el episodio de ${c.local}: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+  console.log(`Casos de práctica: ${made} episodios de atención creados.`);
+}
 
 async function main() {
   const db = new pg.Client({ connectionString: url });
@@ -230,6 +343,7 @@ async function main() {
       }
     }
     console.log(`Casos de práctica: ${created} creados, ${CASOS.length - created} ya existían.`);
+    await seedEpisodes(db);
   } finally {
     await db.end();
   }

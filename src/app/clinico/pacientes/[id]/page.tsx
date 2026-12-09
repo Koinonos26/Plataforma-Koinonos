@@ -17,6 +17,9 @@ import { ActionButton } from "@/modules/clinical/ui/action-button";
 import { AddendumForm, NoteEditor } from "@/modules/clinical/ui/note-editor";
 import { CertificateForm, DiagnosisForm, PrescriptionForm, PsychometricForm } from "@/modules/clinical/ui/record-forms";
 import { fieldLabel, type NoteFormat } from "@/modules/clinical/ui/note-fields";
+import { getEpisodeView } from "@/modules/clinical/application/episode-service";
+import { processSteps } from "@/modules/clinical/domain/episodes";
+import { EpisodePanel, ProcessSummary } from "@/modules/clinical/ui/episode-panel";
 
 export const metadata: Metadata = { title: "Ficha clínica" };
 
@@ -46,6 +49,20 @@ export default async function FichaPage({ params, searchParams }: { params: Prom
     throw e;
   }
   const p = chart.patient;
+  const view = await getEpisodeView(ctx, id);
+  const ep = view.episode;
+  const steps = processSteps({
+    consentComplete: chart.consentComplete,
+    hasOpenEpisode: !!ep,
+    sessionsDone: ep?.sessionsDone ?? 0,
+    formulationSigned: !!ep?.formulation,
+    formulationDraft: !!ep?.formulationDraft,
+    activeGoals: ep?.goals.filter((g) => g.status === "ACTIVE").length ?? 0,
+    planSigned: !!ep?.plan,
+    planDraft: !!ep?.planDraft,
+    sessionsSincePlan: ep?.sessionsSincePlan ?? 0,
+  });
+  const canWrite = can("clinical.record.write");
   const myDrafts = chart.notes.filter((n) => n.status === "DRAFT" && n.isMine);
   const signed = chart.notes.filter((n) => n.status === "SIGNED");
   const linkAppt = cita && chart.appointments.some((a) => a.id === cita && a.isMine) ? cita : null;
@@ -95,8 +112,12 @@ export default async function FichaPage({ params, searchParams }: { params: Prom
         </Alert>
       )}
 
+      <ProcessSummary steps={steps} reason={ep?.reason ?? null} openedAt={ep?.openedAt ?? null} />
+
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-6">
+          <EpisodePanel patientId={p.id} view={view} canWrite={canWrite} />
+
           <Card>
             <CardTitle>Mi Camino (ROM)</CardTitle>
             <CardDescription>{caminoMessage(chart.camino)}</CardDescription>

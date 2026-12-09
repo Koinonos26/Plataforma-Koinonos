@@ -296,9 +296,10 @@ export async function createNote(
       if (!a || a.patientId !== patientId || a.practitionerId !== me.id) throw new ChartError("APPOINTMENT_MISMATCH");
     }
     const status = opts.sign ? "SIGNED" : "DRAFT";
+    const episode = await tx.careEpisode.findFirst({ where: { patientId, status: "OPEN" }, select: { id: true } });
     await tx.clinicalNote.create({
       data: {
-        id, patientId, authorId: me.id, appointmentId: opts.appointmentId ?? null, format: note.format, status,
+        id, patientId, authorId: me.id, appointmentId: opts.appointmentId ?? null, episodeId: episode?.id ?? null, format: note.format, status,
         contentEnc: e.enc, contentSha256: e.sha, keyVersion: keyVersionOf(e.enc),
       },
     });
