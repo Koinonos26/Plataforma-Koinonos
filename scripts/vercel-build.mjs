@@ -111,6 +111,8 @@ if (env.APP_ENV === "staging") {
       run("node", ["scripts/seed-demo.mjs"], { SEED_DATABASE_URL: ownerUrl });
       console.log("› Casos de práctica");
       run("node", ["scripts/seed-demo-casos.mjs"], { SEED_DATABASE_URL: ownerUrl });
+      console.log("› Instituciones de práctica (colegio y empresa)");
+      run("node", ["scripts/seed-demo-instituciones.mjs"], { SEED_DATABASE_URL: ownerUrl });
     }
     // Solo pruebas: cuentas ADMIN para ingresar con Google (correos separados por coma).
     const googleAdmins = (env.GOOGLE_STAGING_ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+$/.test(e));

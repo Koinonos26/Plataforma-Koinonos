@@ -271,3 +271,17 @@ Auditor y Super Admin. Verifica la cadena WORM al abrir la página y descarga 4 
 - Cuenta corriente BCI de cargo y validación de la plantilla de nómina con el ejecutivo.
 - RUT, giro, código de actividad, dirección y comuna de la Fundación; proveedor DTE y su certificado; CAF de cada tipo.
 - Tasa de PPM y vigencia de la tasa transitoria de IDPC Pro Pyme para 2027, con el contador.
+
+## 12. Integración de los ecosistemas educación y laboral (desde el 9 de diciembre de 2026)
+
+Plan en 5 pasos aprobado por Rodrigo: (1) escenario de prueba, (2) puerta de entrada por institución y origen visible en la ficha, (3) retorno de estado al colegio y al empleador con consentimiento, (4) panel de institución dual (estudiantes y trabajadores) y (5) de IDOK-42 a la acción.
+
+### 12.1 Paso 1: escenario de prueba
+
+`scripts/seed-demo-instituciones.mjs` corre en cada publicación del entorno de pruebas, después de `seed-demo-casos.mjs`, y es idempotente por institución (busca su `access_slug`). Crea:
+
+- **Colegio Los Aromos (demo)** (`colegio-los-aromos-demo`, RBD 99901-1, 420 estudiantes, SEP) con la cuenta `coordinador-colegio@demo` (SCHOOL_COORD): tamizaje de 8 cursos (uno de 3 estudiantes, que el reporte suprime), 2 estudiantes en CICO, 2 protocolos (uno abierto, uno cerrado), 2 códigos Fast-Track (uno usado por la familia de Martina Castillo, caso de práctica), una capacitación y la carpeta SEP del mes anterior.
+- **Constructora Cordillera (demo)** (`constructora-cordillera-demo`) con la cuenta `rrhh-empresa@demo` (ORG_CLIENT_ADMIN): IDOK-42 cerrada con 24 respuestas en 4 unidades (Bodega, con 3, se fusiona en Obra y terreno) y otra en curso; bolsa institucional N° 101 (46 créditos, 13 usados); Retorno al Trabajo de Ignacio Herrera (caso de práctica) con consentimiento para informar al empleador; retainer de crisis 25 UF con una contención cerrada.
+- Enciende las 4 flags de Ola 1 en la base de pruebas (`platform.system_feature_flags`). La configuración por defecto sigue apagada para producción.
+
+Ambas cuentas aparecen en `/presentacion`. Se verificó con el rol `koinonos_app` que la coordinadora y RR.HH. ven solo agregados de su institución y ningún paciente.
