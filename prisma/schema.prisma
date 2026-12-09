@@ -2202,3 +2202,38 @@ model AgentRun {
   @@map("agent_runs")
   @@schema("platform")
 }
+
+model AgentProposal {
+  id         String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runId      String?                 @map("run_id") @db.Uuid
+  kind       String
+  audience   String
+  entityType String?                 @map("entity_type")
+  entityId   String?                 @map("entity_id") @db.Uuid
+  targetCode String?                 @map("target_code")
+  title      String
+  draftMd    String                  @map("draft_md")
+  rationale  String
+  dedupKey   String                  @map("dedup_key")
+  expiresAt  DateTime                @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  decision   AgentProposalDecision?
+
+  @@index([createdAt(sort: Desc)], map: "agent_proposals_recent_idx")
+  @@index([dedupKey, createdAt(sort: Desc)], map: "agent_proposals_dedup_idx")
+  @@map("agent_proposals")
+  @@schema("platform")
+}
+
+model AgentProposalDecision {
+  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  proposalId String        @unique @map("proposal_id") @db.Uuid
+  decision   String
+  note       String?
+  decidedBy  String        @map("decided_by") @db.Uuid
+  decidedAt  DateTime      @default(now()) @map("decided_at") @db.Timestamptz(6)
+  proposal   AgentProposal @relation(fields: [proposalId], references: [id])
+
+  @@map("agent_proposal_decisions")
+  @@schema("platform")
+}

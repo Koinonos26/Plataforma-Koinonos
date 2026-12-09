@@ -9,6 +9,8 @@ import { ActionButton } from "@/modules/clinical/ui/action-button";
 import { listRuns } from "@/modules/agent/application/daily-report";
 import { configuredModel } from "@/modules/agent/infrastructure/model";
 import { ReportView } from "@/modules/agent/ui/report-view";
+import { listProposals } from "@/modules/agent/application/proposals";
+import { ProposalList } from "@/modules/agent/ui/proposal-list";
 
 export const metadata: Metadata = { title: "Agente de gestión" };
 
@@ -25,7 +27,9 @@ export default async function AgentePage() {
   const s = await getSession();
   if (!s) redirect("/ingresar?next=/admin/agente");
   if (!can(s.role, "admin.users")) redirect("/");
-  const runs = await listRuns({ userId: s.sub, role: s.role });
+  const ctx = { userId: s.sub, role: s.role };
+  const [runs, proposals] = await Promise.all([listRuns(ctx), listProposals(ctx)]);
+  const now = new Date();
   const model = configuredModel();
   const [latest, ...older] = runs;
   return (
@@ -34,12 +38,21 @@ export default async function AgentePage() {
         <div>
           <h1 className="font-display text-3xl font-bold">Agente de gestión</h1>
           <p className="mt-1 text-sm">
-            Etapa 1: cada mañana a las 08:00 revisa agenda, cobros, incidencias y procesos, y deja este informe. Solo lee datos administrativos;
-            no ve contenido clínico ni contacta a nadie. Modelo: {model ? model.name : "sin IA (informe automático)"}.
+            Cada mañana a las 08:00 revisa agenda, cobros, incidencias y procesos, deja este informe y propone acciones. Solo lee datos
+            administrativos y no ve contenido clínico. Modelo: {model ? model.name : "sin IA (informe automático)"}.
           </p>
         </div>
         <ActionButton path="/api/admin/agente" label="Generar ahora" />
       </div>
+
+      <Card>
+        <CardTitle>Propuestas por revisar</CardTitle>
+        <CardDescription>
+          El agente propone y una persona aprueba. Por ahora aprobar solo deja constancia: nada se envía hasta activar la etapa 3.
+          Los textos usan códigos (P-…, PR-…); el nombre y el contacto se completan al enviar.
+        </CardDescription>
+        <div className="mt-4"><ProposalList rows={proposals} now={now} /></div>
+      </Card>
 
       {!latest ? (
         <Card><CardTitle>Aún no hay informes</CardTitle><CardDescription>Usa “Generar ahora” o espera la revisión de las 08:00.</CardDescription></Card>
