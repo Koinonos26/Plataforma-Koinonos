@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Card, CardDescription, CardTitle } from "@/shared/ui/card";
@@ -10,6 +10,7 @@ import { segmentLabel } from "@/modules/education/domain/school";
 import { myOrgLinks } from "@/modules/institutions/application/institution-service";
 import { orgKindLabel, type OrgKind } from "@/modules/institutions/domain/origins";
 import { CopyLink } from "@/modules/institutions/ui/copy-link";
+import { myNetworks } from "@/modules/institutions/application/network-service";
 
 export const metadata: Metadata = { title: "Portal institucional" };
 
@@ -20,12 +21,26 @@ export default async function InstitucionalPage() {
   const schools = can(s.role, "school.dashboard") ? await mySchools(ctx) : [];
   if (s.role === "SCHOOL_COORD" && schools.length === 1) redirect(`/institucional/colegios/${schools[0]!.id}`);
   const orgs = can(s.role, "org.idok.dashboard");
-  const links = await myOrgLinks(ctx);
+  const [links, networks] = await Promise.all([myOrgLinks(ctx), myNetworks(ctx)]);
   const base = (process.env.APP_URL ?? "").replace(/\/$/, "");
 
   return (
     <div className="space-y-6">
       <h1 className="font-display text-3xl font-bold">Portal institucional</h1>
+      {networks.length > 0 && (
+        <Card>
+          <CardTitle>Panel de la institución</CardTitle>
+          <CardDescription>Estudiantes de sus colegios y trabajadores de la institución, en un solo panel con cifras agregadas.</CardDescription>
+          <ul className="mt-4 divide-y divide-koinonos-border">
+            {networks.map((n) => (
+              <li key={n.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <Link href={`/institucional/red/${n.id}` as Route} className="font-semibold underline-offset-4 hover:underline">{n.name}</Link>
+                <span className="text-sm">{n.schools} colegio{n.schools === 1 ? "" : "s"}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       {can(s.role, "school.dashboard") && (
         <Card>
           <CardTitle>Colegios</CardTitle>
