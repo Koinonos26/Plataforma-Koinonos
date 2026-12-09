@@ -11,6 +11,8 @@ import { bagSummary } from "@/modules/pastoral-pae/application/bag-service";
 import { bagKindLabel } from "@/modules/pastoral-pae/domain/bags";
 import { CreateCampaignForm } from "@/modules/org-idok/ui/org-forms";
 import { CreateBagForm } from "@/modules/pastoral-pae/ui/bag-forms";
+import { institutionStatusView } from "@/modules/institutions/application/institution-service";
+import { InstitutionStatusCard } from "@/modules/institutions/ui/institution-status-card";
 
 export const metadata: Metadata = { title: "Organizaciones" };
 
@@ -29,14 +31,22 @@ export default async function OrganizacionesPage() {
     ? await bagSummary(ctx, null)
     : (await Promise.all(clients.map((c) => bagSummary(ctx, c.id)))).flat();
   const clientName = new Map(clients.map((c) => [c.id, c.name]));
+  // RR.HH. ve el estado de quienes lo autorizaron; el equipo Koinonos lo ve en la ficha.
+  const statusByClient = s.role === "ORG_CLIENT_ADMIN"
+    ? await Promise.all(clients.map(async (c) => ({ client: c, rows: await institutionStatusView(ctx, c.id) })))
+    : [];
 
   return (
     <div className="space-y-6">
       <h1 className="font-display text-3xl font-bold">Organizaciones</h1>
       <p><Link className="font-semibold underline" href="/institucional/organizaciones/programas">Programas: Crisis y Duelo, Retorno al Trabajo y contratos →</Link></p>
       <Alert tone="info">
-        Este portal muestra solo datos agregados. Las respuestas de IDOK-42 se informan en grupos de 5 o más personas y las bolsas muestran créditos, nunca quién los usó.
+        Este portal muestra datos agregados: las respuestas de IDOK-42 se informan en grupos de 5 o más personas y las bolsas muestran créditos, nunca quién los usó. La única excepción es el estado de atención de quienes lo autorizaron expresamente.
       </Alert>
+
+      {statusByClient.map(({ client, rows }) => (
+        <InstitutionStatusCard key={client.id} title={`Trabajadores derivados: estado de atención${clients.length > 1 ? ` · ${client.name}` : ""}`} audience="empresa" rows={rows} />
+      ))}
 
       {can(s.role, "org.idok.dashboard") && (
         <Card>

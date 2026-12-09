@@ -295,3 +295,10 @@ Migración `20261209001500_institution_entry`. Pruebas: `tests/db/institutions.t
 - **"Cómo llegó" en la ficha**: `clinical_core.patient_origins()` (solo quien puede leer la ficha) reúne enlace de convenio, Fast-Track, bolsa (solo su número, sin la institución que la financia) y Retorno al Trabajo con su estado de consentimiento.
 - **Enlaces para compartir**: `platform.my_org_links()` devuelve a cada coordinador o administrador de cliente solo el enlace de su institución (todos para la administración). Se muestran en `/institucional` y en el resumen del colegio.
 - La institución no recibe nada de esto: ninguna función le devuelve triajes, pacientes ni orígenes.
+
+### 12.3 Retorno de estado a la institución (paso 3, migración 1600)
+
+- El paciente adulto, o el representante legal del menor, autoriza desde el portal ("Avisar a tu institución") que el colegio o el empleador por el que llegó vea su estado. Se autoriza por institución y se retira cuando quiera (`clinical_core.institution_status_shares`, `set_status_share`). Solo se ofrecen instituciones vinculadas a la ficha: origen del triaje, convenio de la ficha o empleador de Retorno al Trabajo.
+- La institución ve nombre y uno de tres estados (`patient_share_status`): **Alta** (sin episodio abierto ni hora futura, con episodio cerrado o último plan terminado), **En atención** (al menos una sesión realizada) u **Hora agendada** (hora futura). Nunca fechas, profesional ni contenido clínico. Sin autorización vigente no ve a nadie, ni siquiera un conteo.
+- Coordinación del colegio la ve en la portada del colegio; RR.HH., en Organizaciones (`institution_status_view`, solo su institución). El equipo tratante ve en "Cómo llegó" a quién se informa.
+- Autorizar, retirar y cada consulta de la institución quedan en la bitácora de auditoría.

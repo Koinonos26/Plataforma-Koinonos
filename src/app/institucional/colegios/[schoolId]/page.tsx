@@ -9,7 +9,8 @@ import { alertLabel } from "@/modules/education/domain/screening";
 import { cicoRecommendationLabel } from "@/modules/education/domain/cico";
 import { segmentLabel } from "@/modules/education/domain/school";
 import { IssueReferralButton } from "@/modules/education/ui/school-forms";
-import { myOrgLinks } from "@/modules/institutions/application/institution-service";
+import { myOrgLinks, schoolStatusView } from "@/modules/institutions/application/institution-service";
+import { InstitutionStatusCard } from "@/modules/institutions/ui/institution-status-card";
 import { CopyLink } from "@/modules/institutions/ui/copy-link";
 import { loadSchool } from "./load";
 import { SchoolNav } from "./school-nav";
@@ -27,6 +28,7 @@ export default async function SchoolPage({ params }: { params: Promise<{ schoolI
   const cicoActive = o.cico.filter((c) => c.status === "ACTIVE");
   const link = (await myOrgLinks(ctx)).find((l) => l.kind === "SCHOOL" && l.name === school.name);
   const base = (process.env.APP_URL ?? "").replace(/\/$/, "");
+  const statusRows = await schoolStatusView(ctx, schoolId);
 
   return (
     <div>
@@ -105,6 +107,7 @@ export default async function SchoolPage({ params }: { params: Promise<{ schoolI
           )}
         </Card>
       </div>
+      <InstitutionStatusCard className="mt-6" title="Estudiantes derivados: estado de atención" audience="colegio" rows={statusRows} />
       {link && (
         <Card className="mt-6">
           <CardTitle>Enlace de convenio del colegio</CardTitle>
