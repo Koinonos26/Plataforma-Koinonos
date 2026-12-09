@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { channelForKind, describeOrigin, isShareStatus, shareConsentText, shareStatusLabel } from "@/modules/institutions/domain/origins";
 import { TriageInput } from "@/modules/triage/domain/engine";
+import { toNetworkSchool } from "@/modules/institutions/application/network-service";
 
 describe("Puerta de entrada por institución", () => {
   it("el canal del triaje depende del tipo de institución", () => {
@@ -44,5 +45,25 @@ describe("retorno de estado a la institución", () => {
     expect(t).toMatch(/No verá fechas de sesión, profesional, diagnóstico/);
     expect(t).toMatch(/retirar la autorización/);
     expect(shareConsentText("Empresa", true)).toContain("tu nombre");
+  });
+});
+
+describe("panel de institución dual", () => {
+  const base = {
+    school_id: "s", name: "Colegio", rbd: "1", student_count: 300, sep_funded: false, screening_year: 2026, screening_cut: 1,
+    respondents: 20, complete_mental_health: 10, vulnerable: 3, symptomatic_but_content: 2, troubled: 5, internalizing_flags: 2,
+    protocols_open: 1, protocols_overdue: 0, cico_active: 2, referrals_issued: 3, referrals_redeemed: 1,
+  };
+  it("calcula la alerta del colegio con la misma regla que el colegio", () => {
+    const s = toNetworkSchool(base);
+    expect(s.screening?.troubledPct).toBe(25);
+    expect(s.screening?.alert).toBe("ALTA");
+    expect(s.screeningHidden).toBe(false);
+  });
+  it("distingue un corte con menos de 5 respuestas de un colegio sin tamizaje", () => {
+    expect(toNetworkSchool({ ...base, respondents: null }).screeningHidden).toBe(true);
+    const none = toNetworkSchool({ ...base, respondents: null, screening_year: null, screening_cut: null });
+    expect(none.screening).toBeNull();
+    expect(none.screeningHidden).toBe(false);
   });
 });

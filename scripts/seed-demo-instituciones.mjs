@@ -92,6 +92,27 @@ export const EMPRESA = {
   bag: { composition: { PSYCHOTHERAPY: 40, PSYCHIATRY: 6 }, used: { PSYCHOTHERAPY: 11, PSYCHIATRY: 2 } },
 };
 
+export const SOSTENEDOR = {
+  name: "Fundación Educacional Cordillera (demo)",
+  slug: "fundacion-cordillera-demo",
+  director: { local: "sostenedor", name: "Marcela Vidal (dirección de la fundación, demo)" },
+  /** Segundo colegio de la red, con menos alerta que Los Aromos. */
+  school: {
+    name: "Colegio Valle Verde (demo)", slug: "colegio-valle-verde-demo", rbd: "99902-3", students: 310, sep: false,
+    screening: [
+      ["5.° básico A", "BASICA_2", 30, 23, 3, 2, 2, 3],
+      ["6.° básico A", "BASICA_2", 29, 22, 3, 2, 2, 2],
+      ["7.° básico A", "BASICA_2", 31, 22, 4, 3, 2, 3],
+      ["1.° medio A", "MEDIA", 28, 19, 4, 3, 2, 3],
+    ],
+  },
+  campaign: {
+    title: "IDOK-42 Fundación Cordillera, docentes y asistentes",
+    units: [["Docentes Los Aromos", "COLLABORATOR", 8, 3.6], ["Docentes Valle Verde", "COLLABORATOR", 7, 2.6], ["Asistentes de la educación", "COLLABORATOR", 6, 3.0], ["Equipos directivos", "LEADER", 5, 2.8]],
+  },
+  bag: { composition: { PSYCHOTHERAPY: 30, PSYCHIATRY: 4 }, used: { PSYCHOTHERAPY: 6, PSYCHIATRY: 1 } },
+};
+
 /** Respuestas IDOK-42 con un nivel de riesgo aproximado (ya orientado: los ítems (R) se invierten aquí). */
 function idokAnswers(items, type, level, rnd) {
   const out = {};
@@ -305,6 +326,57 @@ async function main() {
                  now() - interval '38 days', current_date - 10, current_date - 10, 0, 'INCLUIDA_RETAINER', 'Incluida en el retainer (1 de 2).')`,
         [org.id, retainer.id, psicologo]);
       console.log(`Instituciones de práctica: empresa creada (${e.name}), bolsa N° ${bag.public_number}.`);
+    });
+
+    // ------------------------------------------------------------ Sostenedor (paso 4)
+    if (await one(`SELECT 1 FROM platform.organizations WHERE access_slug = $1`, [SOSTENEDOR.slug])) {
+      console.log("Instituciones de práctica: el sostenedor ya existe.");
+    } else await asAdmin(async () => {
+      const f = SOSTENEDOR;
+      const daysFrom = (d) => { const t = new Date(); t.setDate(t.getDate() + d); return t.toISOString().slice(0, 10); };
+      const org = await one(`INSERT INTO platform.organizations (kind, name, access_slug) VALUES ('COMPANY', $1, $2) RETURNING id`, [f.name, f.slug]);
+      await orgUser(f.director.local, f.director.name, "ORG_CLIENT_ADMIN", org.id);
+      // Colegio Los Aromos pasa a depender de la fundación; se agrega un segundo colegio.
+      await db.query(`UPDATE platform.organizations SET parent_org_id = $1 WHERE access_slug = $2`, [org.id, COLEGIO.slug]);
+      const vv = f.school;
+      const vvOrg = await one(`INSERT INTO platform.organizations (kind, name, access_slug, parent_org_id) VALUES ('SCHOOL', $1, $2, $3) RETURNING id`, [vv.name, vv.slug, org.id]);
+      const vvSchool = await one(
+        `INSERT INTO education.schools (organization_id, rbd, student_count, segment, sep_funded) VALUES ($1, $2, $3, 'STANDARD', $4) RETURNING id`,
+        [vvOrg.id, vv.rbd, vv.students, vv.sep]);
+      const year = new Date().getFullYear();
+      for (const [course, cycle, n, ok, vul, sym, tro, intl] of vv.screening) {
+        await db.query(
+          `INSERT INTO education.screening_aggregates (school_id, year, cut, course_label, cycle, respondents, complete_mental_health, vulnerable, symptomatic_but_content, troubled, internalizing_flags, entered_by)
+           VALUES ($1, $2, 1, $3, $4, $5, $6, $7, $8, $9, $10, $11)`, [vvSchool.id, year, course, cycle, n, ok, vul, sym, tro, intl, admin.id]);
+      }
+      await db.query(`SELECT education.issue_school_referral($1, NULL)`, [vvSchool.id]);
+      // Trabajadores de la fundación: encuesta IDOK-42 cerrada, bolsa y retainer de crisis.
+      const items = (await db.query(`SELECT code, block, reversed, collaborators_only FROM org_anonymous.idok_items ORDER BY code`)).rows;
+      const rnd = seeded(99);
+      const r = await one(
+        `SELECT * FROM org_anonymous.create_idok_campaign($1, $2, $3::date, $4::date, false, $5::text[], $6, $7::jsonb, 'PROVISIONAL')`,
+        [org.id, f.campaign.title, daysFrom(-25), daysFrom(0), f.campaign.units.map((u) => u[0]), IDOK_VERSION, JSON.stringify(IDOK_THRESHOLDS)]);
+      const units = (await db.query(`SELECT id, label FROM org_anonymous.idok_units WHERE campaign_id = $1`, [r.campaign_id])).rows;
+      for (const [label, type, n, level] of f.campaign.units) {
+        const unit = units.find((u) => u.label === label);
+        for (let i = 0; i < n; i++) {
+          await db.query(`SELECT org_anonymous.submit_idok($1, $2, $3, $4::jsonb)`, [r.qr_token, unit.id, type, JSON.stringify(idokAnswers(items, type, level, rnd))]);
+        }
+      }
+      await db.query(`UPDATE org_anonymous.idok_campaigns SET closes_on = $2::date WHERE id = $1`, [r.campaign_id, daysFrom(-1)]);
+      const bag = await one(
+        `INSERT INTO org_anonymous.pae_bags (client_ref, kind, composition, credits_total, valid_from, valid_until)
+         VALUES ($1, 'INSTITUTIONAL', $2::jsonb, 1, $3::date, $4::date) RETURNING id`,
+        [org.id, JSON.stringify(f.bag.composition), daysFrom(-40), daysFrom(320)]);
+      for (const [kind, n] of Object.entries(f.bag.used)) {
+        for (let i = 0; i < n; i++) {
+          await db.query(`INSERT INTO org_anonymous.pae_consumptions (bag_id, service_kind, executed_on) VALUES ($1, $2, $3::date)`, [bag.id, kind, daysFrom(-35 + i * 5)]);
+        }
+      }
+      await db.query(
+        `INSERT INTO clinical_core.crisis_retainers (organization_id, valid_from, valid_until, fee_uf, included_interventions)
+         VALUES ($1, $2::date, $3::date, 25, 2)`, [org.id, daysFrom(-30), daysFrom(335)]);
+      console.log(`Instituciones de práctica: sostenedor creado (${f.name}) con 2 colegios.`);
     });
 
     // ------------------------------------------------------------ Retorno de estado (paso 3)

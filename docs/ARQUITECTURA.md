@@ -302,3 +302,12 @@ Migración `20261209001500_institution_entry`. Pruebas: `tests/db/institutions.t
 - La institución ve nombre y uno de tres estados (`patient_share_status`): **Alta** (sin episodio abierto ni hora futura, con episodio cerrado o último plan terminado), **En atención** (al menos una sesión realizada) u **Hora agendada** (hora futura). Nunca fechas, profesional ni contenido clínico. Sin autorización vigente no ve a nadie, ni siquiera un conteo.
 - Coordinación del colegio la ve en la portada del colegio; RR.HH., en Organizaciones (`institution_status_view`, solo su institución). El equipo tratante ve en "Cómo llegó" a quién se informa.
 - Autorizar, retirar y cada consulta de la institución quedan en la bitácora de auditoría.
+
+### 12.4 Panel de institución dual (paso 4, migración 1700)
+
+- `platform.organizations.parent_org_id`: un colegio puede depender de un sostenedor (por ejemplo, una fundación educacional). Un solo nivel (trigger `org_parent_one_level`).
+- La administración del sostenedor (ORG_CLIENT_ADMIN de esa organización) o ADMIN abre `/institucional/red/<id>`:
+  - **Estudiantes**: por colegio, `education.network_schools` entrega solo cifras: último corte de tamizaje sumado sobre todo el colegio (se omite con menos de 5 respuestas), protocolos en curso y vencidos, estudiantes en CICO y códigos Fast-Track del año. La alerta usa la misma regla que el portal del colegio. Sin cursos, estudiantes ni textos.
+  - **Trabajadores**: lo que el sostenedor ya ve como cliente (IDOK-42, bolsas, crisis y cantidad de estados de atención autorizados), resumido con enlaces al detalle.
+- El sostenedor no ve el estado de atención de estudiantes: ese retorno es solo para el colegio que la familia autorizó (§12.3).
+- Seed de staging: Fundación Educacional Cordillera (demo), con Colegio Los Aromos y Colegio Valle Verde, cuenta `sostenedor@demo`.

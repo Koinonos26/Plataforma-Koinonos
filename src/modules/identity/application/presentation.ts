@@ -36,6 +36,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
   { local: "caso-fonasa", label: "Cristóbal Espinoza (Fonasa)", area: "Casos de práctica", shows: "Plan Comunidad Fonasa, adulto mayor." },
   { local: "coordinador-colegio", label: "Coordinadora de convivencia escolar", area: "Instituciones: colegio", shows: "Colegio Los Aromos (demo): tamizaje por curso, CICO, protocolos y derivaciones Fast-Track (una ya usada por la familia de Martina)." },
   { local: "rrhh-empresa", label: "Recursos Humanos de una empresa", area: "Instituciones: empresa", shows: "Constructora Cordillera (demo): IDOK-42 por área, bolsa de atención, Retorno al Trabajo de Ignacio y retainer de crisis." },
+  { local: "sostenedor", label: "Dirección de un sostenedor", area: "Instituciones: sostenedor", shows: "Fundación Educacional Cordillera (demo): panel dual con sus 2 colegios (cifras agregadas) y sus trabajadores (IDOK-42, bolsa y crisis)." },
   { local: "psicologa1", label: "Psicóloga", area: "Portal clínico", shows: "Agenda, ficha clínica DS 41, evoluciones, alertas y sala de video." },
   { local: "psiquiatra-ij", label: "Psiquiatra infantojuvenil", area: "Portal clínico", shows: "Ficha y recetas (simple, retenida y cheque)." },
   { local: "finanzas", label: "Finanzas", area: "Administración", shows: "Liquidaciones a especialistas, boletas y facturas, F29." },
