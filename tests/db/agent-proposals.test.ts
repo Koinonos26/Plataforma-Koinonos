@@ -1,5 +1,5 @@
 /**
- * Migración 2200 (agente de gestión, etapa 2): propuestas en bandeja.
+ * Migración 1800 (agente de gestión, etapa 2): propuestas en bandeja.
  * El agente propone y una persona aprueba; aprobar solo deja constancia.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -8,7 +8,7 @@ import { ADMIN_URL, createHarness, type Harness } from "./harness";
 
 const run = ADMIN_URL ? describe : describe.skip;
 
-run("Agente de gestión: propuestas (migración 2200)", () => {
+run("Agente de gestión: propuestas (migración 1800)", () => {
   let h: Harness;
   let app: pg.Client;
   let svc: typeof import("../../src/modules/agent/application/proposals");
