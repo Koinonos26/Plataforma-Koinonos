@@ -8,7 +8,7 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-koinonos-secondary text-white hover:bg-[#166a6f]",
+        primary: "bg-koinonos-secondary text-white hover:bg-[#156a70]",
         cta: "bg-koinonos-accent text-koinonos-primary hover:bg-[#e89a55]",
         ghost: "border border-koinonos-border bg-white text-koinonos-primary hover:bg-koinonos-bg",
         danger: "bg-light-red text-white hover:bg-[#912018]",
