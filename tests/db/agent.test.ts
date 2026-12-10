@@ -37,8 +37,8 @@ run("Agente de gestión: informe diario (migración 1400)", () => {
        VALUES ('\\x00', repeat('8', 64), '\\x00', '1990-03-03', 'FONASA', now()) RETURNING id`)).id;
     await h.admin.query(
       `INSERT INTO billing.payments (idempotency_key, gateway, status, amount_clp, patient_id, due_on)
-       VALUES ('agente-1', 'KHIPU', 'PENDING', 50000, $1, current_date - 12), ('agente-2', 'KHIPU', 'FAILED', 30000, $1, current_date - 3),
-              ('agente-3', 'KHIPU', 'PENDING', 99999, $1, current_date + 5)`, [patient]);
+       VALUES ('agente-1', 'KHIPU', 'PENDING', 50000, $1, (now() AT TIME ZONE 'America/Santiago')::date - 12), ('agente-2', 'KHIPU', 'FAILED', 30000, $1, (now() AT TIME ZONE 'America/Santiago')::date - 3),
+              ('agente-3', 'KHIPU', 'PENDING', 99999, $1, (now() AT TIME ZONE 'America/Santiago')::date + 5)`, [patient]);
     await h.admin.query("INSERT INTO platform.ops_incidents (kind, detail) VALUES ('EMAIL_FAILED', 'prueba')");
     await h.admin.query("INSERT INTO clinical_core.safety_incidents (kind, patient_id) VALUES ('SUICIDE_RISK_NON_ACUTE', $1)", [patient]);
   });

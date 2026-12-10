@@ -1,5 +1,5 @@
 /**
- * Migración 1800 (agente de gestión, etapa 2): propuestas en bandeja.
+ * Migración 2200 (agente de gestión, etapa 2): propuestas en bandeja.
  * El agente propone y una persona aprueba; aprobar solo deja constancia.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -8,7 +8,7 @@ import { ADMIN_URL, createHarness, type Harness } from "./harness";
 
 const run = ADMIN_URL ? describe : describe.skip;
 
-run("Agente de gestión: propuestas (migración 1800)", () => {
+run("Agente de gestión: propuestas (migración 2200)", () => {
   let h: Harness;
   let app: pg.Client;
   let svc: typeof import("../../src/modules/agent/application/proposals");
@@ -49,8 +49,8 @@ run("Agente de gestión: propuestas (migración 1800)", () => {
     }
     await h.admin.query(
       `INSERT INTO billing.payments (idempotency_key, gateway, status, amount_clp, patient_id, due_on)
-       VALUES ('prop-1', 'KHIPU', 'PENDING', 50000, $1, current_date - 12), ('prop-2', 'KHIPU', 'FAILED', 30000, $1, current_date - 5),
-              ('prop-3', 'KHIPU', 'PENDING', 70000, $2, current_date - 9), ('prop-4', 'KHIPU', 'PENDING', 10000, $1, current_date - 1)`, [calm, atRisk]);
+       VALUES ('prop-1', 'KHIPU', 'PENDING', 50000, $1, (now() AT TIME ZONE 'America/Santiago')::date - 12), ('prop-2', 'KHIPU', 'FAILED', 30000, $1, (now() AT TIME ZONE 'America/Santiago')::date - 5),
+              ('prop-3', 'KHIPU', 'PENDING', 70000, $2, (now() AT TIME ZONE 'America/Santiago')::date - 9), ('prop-4', 'KHIPU', 'PENDING', 10000, $1, (now() AT TIME ZONE 'America/Santiago')::date - 1)`, [calm, atRisk]);
     await h.admin.query("INSERT INTO platform.ops_incidents (kind, detail, created_at) VALUES ('EMAIL_FAILED', 'prueba', now() - interval '30 hours')");
     await h.admin.query("INSERT INTO clinical_core.safety_incidents (kind, patient_id) VALUES ('SUICIDE_RISK_NON_ACUTE', $1)", [atRisk]);
   });
