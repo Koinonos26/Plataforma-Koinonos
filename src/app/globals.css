@@ -13,9 +13,9 @@
   --color-koinonos-primary: #0c3352;
   --color-koinonos-secondary: #1c8288;
   --color-koinonos-accent: #de863a;
-  --color-koinonos-bg: #f1f5f7;
+  --color-koinonos-bg: #f4f7fa;
   --color-koinonos-surface: #ffffff;
-  --color-koinonos-border: #d5e0e7;
+  --color-koinonos-border: #d0dce5;
   --color-koinonos-line: #e6edf1;
   --color-koinonos-ink-soft: #4a6378; /* texto secundario: 6,1:1 sobre blanco */
   --color-koinonos-tint-primary: #e7eef4;
@@ -28,10 +28,10 @@
   --color-light-orange: #c0571b;
   --color-light-red: #b42318;
 
-  /* Manrope para la interfaz; Source Serif 4 para títulos y textos de acompañamiento. */
-  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-source-serif), Georgia, "Times New Roman", serif;
-  --font-serif: var(--font-source-serif), Georgia, serif;
+  /* Inter para interfaz, cuerpo y tablas; Plus Jakarta Sans para títulos. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   --radius-card: 1rem;
   --shadow-card: 0 1px 0 rgb(12 51 82 / 0.04), 0 8px 24px -12px rgb(12 51 82 / 0.12);
@@ -40,9 +40,10 @@
 @layer base {
   html { background: var(--color-koinonos-bg); color: var(--color-koinonos-primary); }
   body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.012em; font-optical-sizing: auto; }
-  h1 { font-weight: 650; line-height: 1.12; text-wrap: balance; }
-  h2, h3 { font-weight: 650; line-height: 1.25; }
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.015em; }
+  table { font-variant-numeric: tabular-nums; }
+  h1 { font-weight: 700; line-height: 1.12; text-wrap: balance; }
+  h2, h3 { font-weight: 700; line-height: 1.25; }
   p { text-wrap: pretty; }
   ::selection { background: var(--color-koinonos-tint-secondary); }
   :focus-visible { outline: 3px solid var(--color-koinonos-accent); outline-offset: 2px; }
@@ -66,11 +67,11 @@
   }
   .k-btn:active { transform: translateY(1px); }
   .k-btn-primary { background: var(--color-koinonos-secondary); color: #fff; }
-  .k-btn-primary:hover { background: #166a6f; }
+  .k-btn-primary:hover { background: #156a70; }
   .k-btn-cta { background: var(--color-koinonos-accent); color: var(--color-koinonos-primary); }
   .k-btn-cta:hover { background: #e89a55; } /* aclara: mantiene contraste 5,7:1 */
   .k-btn-ghost { background: var(--color-koinonos-surface); color: var(--color-koinonos-primary); border: 1px solid var(--color-koinonos-border); }
-  .k-btn-ghost:hover { border-color: var(--color-koinonos-secondary); color: #166a6f; }
+  .k-btn-ghost:hover { border-color: var(--color-koinonos-secondary); color: #156a70; }
 
   /* Navegación de los portales: pestañas con la página actual marcada. */
   .k-nav-link {
