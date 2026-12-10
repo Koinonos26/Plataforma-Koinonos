@@ -15,6 +15,7 @@
  * Siempre: prisma generate y next build.
  */
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { createHmac } from "node:crypto";
 import pg from "pg";
 import { DB_ROLES, dbPassword, minSecretOk } from "./staging-secrets.mjs";
@@ -92,6 +93,27 @@ if (env.APP_ENV === "staging") {
   }
   if (!owner) throw new Error("Falta la conexión del dueño: conecte Supabase al proyecto o defina MIGRATION_DATABASE_URL.");
   const ownerUrl = libpqCompat(owner);
+
+  // Una migración que falló y cuyo archivo ya no existe (se renombró o se quitó)
+  // bloquearía todas las siguientes (Prisma P3009). Se marca como revertida,
+  // igual que "prisma migrate resolve --rolled-back". Solo en pruebas.
+  {
+    const c = new pg.Client({ connectionString: ownerUrl });
+    await c.connect();
+    try {
+      const t = (await c.query("SELECT to_regclass('_prisma_migrations') AS t")).rows[0].t;
+      if (t) {
+        const failed = (await c.query(
+          "SELECT id, migration_name FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")).rows;
+        for (const f of failed.filter((r) => !existsSync(`prisma/migrations/${r.migration_name}/migration.sql`))) {
+          console.log(`› Migración fallida sin archivo, se marca como revertida: ${f.migration_name}`);
+          await c.query("UPDATE _prisma_migrations SET rolled_back_at = now() WHERE id = $1", [f.id]);
+        }
+      }
+    } finally {
+      await c.end();
+    }
+  }
 
   console.log("› Migraciones");
   run("npx", ["prisma", "migrate", "deploy"], { MIGRATION_DATABASE_URL: ownerUrl });
