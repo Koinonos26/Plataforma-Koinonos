@@ -6,20 +6,24 @@
  *    niega o el texto no pasa el filtro de privacidad, usa el informe automático.
  * 3. Guarda la ejecución en platform.agent_runs (solo inserción).
  *
- * No envía mensajes ni modifica datos: eso llega en las etapas 2 y 3, con
- * aprobación de una persona.
+ * 4. Deja propuestas en la bandeja (etapa 2) para que una persona las apruebe.
+ *
+ * No envía mensajes ni modifica datos: el envío llega en la etapa 3.
  */
 import { withSystemContext } from "@/lib/db/jobs";
 import { withRlsContext, type RlsContext } from "@/lib/db/rls";
 import { appendAudit } from "@/modules/audit/application/append";
 import { AgentSnapshot, SYSTEM_PROMPT, acceptModelReport, fallbackReport, userPrompt } from "../domain/report";
 import { configuredModel, ModelError, type AgentModel } from "../infrastructure/model";
+import { generateProposals } from "./proposals";
 
 export interface DailyReportResult {
   job: "agent-daily";
   runId: string;
   status: "OK" | "FALLBACK";
   model: string | null;
+  /** Propuestas nuevas dejadas en la bandeja (etapa 2); null si la generación falló. */
+  proposals: number | null;
 }
 
 export interface ComposeResult {
@@ -69,7 +73,14 @@ export async function runDailyReport(opts: { requestedBy?: string; model?: Agent
     });
     return run.id;
   });
-  return { job: "agent-daily", runId, status: r.status, model: r.model };
+  // Etapa 2: propuestas en bandeja. Si fallan, el informe ya quedó guardado.
+  let proposals: number | null = null;
+  try {
+    proposals = await generateProposals(runId);
+  } catch (e) {
+    console.error("[agente] no se pudieron generar propuestas", e instanceof Error ? e.message : e);
+  }
+  return { job: "agent-daily", runId, status: r.status, model: r.model, proposals };
 }
 
 /** "Generar ahora" desde /admin/agente: deja constancia en la bitácora de quién lo pidió. */
