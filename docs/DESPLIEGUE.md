@@ -123,6 +123,26 @@ Todos son `POST /api/jobs/<nombre>` con `Authorization: Bearer $JOBS_SECRET`. La
 
 Antes de cargar datos de pacientes reales hay que confirmar con asesoría legal dónde quedan alojados (Ley 21.719 y Ley 20.584), firmar el acuerdo de tratamiento de datos con el proveedor de la base y activar el KMS administrado. El entorno de pruebas no debe recibir datos reales.
 
+## 9. Producción paso a paso (piloto)
+
+Plan completo y tareas de cada persona: documento "Paso a producción de la plataforma Koinonos". Resumen técnico para el ingeniero:
+
+1. **Proyecto separado.** Nuevo proyecto Vercel (`koinonos-produccion`, región `gru1`, plan Pro) conectado al mismo repositorio, y proyecto Supabase Pro `koinonos-produccion` en São Paulo creado en Supabase (no con la integración de Vercel). Nunca reutilizar la base de pruebas.
+2. **Secretos.** En el computador del ingeniero: `npm run prod:secretos`. Copiar cada valor a Vercel (entorno Production, marcados *Sensitive*). Guardar `DATA_KEYS_JSON` también en un gestor de contraseñas: sin esa llave la ficha cifrada no se puede leer. No se generan archivos.
+3. **Base.** Con la URL del dueño (`MIGRATION_DATABASE_URL`, conexión directa, `sslmode=require`):
+   ```bash
+   MIGRATION_DATABASE_URL=... npm run db:migrate
+   psql "$MIGRATION_DATABASE_URL" -v web_pw=... -v cron_pw=... -v qr_pw=... -f scripts/bootstrap-db-users.sql
+   MIGRATION_DATABASE_URL=... npm run prod:primer-admin -- correo@dominio.cl "Nombre Apellido"
+   MIGRATION_DATABASE_URL=... npm run prod:verificar
+   ```
+   No correr ningún `seed`. `prod:verificar` falla si hay migraciones pendientes, usuarios que se saltan RLS, cuentas @demo o ninguna cuenta SUPER_ADMIN.
+4. **Variables.** `APP_ENV=production`, `KMS_PROVIDER=variables`, las URL de los tres usuarios (`DATABASE_URL`, `JOBS_DATABASE_URL`, `SURVEY_DATABASE_URL`, con el pooler de Supabase y `sslmode=require`), `APP_URL` con el dominio propio, Google (`GOOGLE_CLIENT_ID/SECRET`, con la URI de retorno del dominio propio), una pasarela completa, DTE, LiveKit y soporte. Sin `KOINONOS_STAGING_SECRET`, `SEED_DEMO_PASSWORD`, `GOOGLE_STAGING_ADMIN_EMAILS` ni `PAYMENTS_FAKE=1`: la compilación se detiene si los encuentra (`scripts/vercel-build.mjs` corre `check-env produccion`).
+5. **Procesos programados.** Vercel Pro permite tareas frecuentes: registrar los de la §5 (más `agent-daily` a las 08:00) con `Authorization: Bearer $JOBS_SECRET`, o con pg_cron + pg_net en Supabase como en pruebas.
+6. **Cada migración futura:** respaldo manual en Supabase (*Database → Backups*), `npm run db:migrate` con la URL del dueño, `npm run prod:verificar`, y recién entonces publicar el código que la usa.
+7. **Equipo.** La cuenta SUPER_ADMIN entra por "Equipo" con Google, configura Google Authenticator y registra al resto en `/admin/equipo` (ADMIN registra roles clínicos, dirección médica y finanzas; solo SUPER_ADMIN otorga administración y auditoría).
+8. **Reversa.** Vercel → *Deployments* → publicación anterior → *Promote to Production*. Para la base, restaurar el respaldo del paso 6.
+
 ## Ingreso con Google (pruebas)
 
 1. Google Cloud → APIs y servicios → Pantalla de consentimiento de OAuth (público externo, modo prueba con usuarios de prueba).

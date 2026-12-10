@@ -9,8 +9,10 @@
  *      con claves derivadas del secreto (nadie las copia a mano);
  *   3. si la base no tiene usuarios y SEED_DEMO_PASSWORD está definida, carga
  *      los datos de demostración.
- * Siempre: prisma generate y next build. En producción las migraciones se
- * corren aparte, con aprobación (docs/DESPLIEGUE.md).
+ * Con APP_ENV=production solo verifica las variables (scripts/check-env.mjs
+ * produccion) y se detiene si algo falta o sobra; las migraciones se corren
+ * aparte, con respaldo previo y aprobación (docs/DESPLIEGUE.md §9).
+ * Siempre: prisma generate y next build.
  */
 import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
@@ -69,6 +71,15 @@ console.log(`› Variables presentes (solo nombres): ${relevant.join(", ") || "(
 
 if (env.APP_ENV?.trim().toLowerCase() === "staging" && env.APP_ENV !== "staging") {
   throw new Error('APP_ENV debe ser exactamente "staging" (minúsculas, sin espacios).');
+}
+if (env.VERCEL_ENV === "production" && !env.APP_ENV) {
+  throw new Error('Defina APP_ENV en Vercel: "staging" para pruebas o "production" para pacientes reales.');
+}
+if (env.APP_ENV === "production") {
+  // Producción: no migra ni carga datos aquí (se hace a mano, con respaldo previo; ver docs/DESPLIEGUE.md §9).
+  // La compilación se detiene si falta o sobra alguna variable (variables de pruebas, simuladores, demo).
+  console.log("› Verificación de variables de producción");
+  run("node", ["scripts/check-env.mjs", "produccion"]);
 }
 if (env.APP_ENV === "staging") {
   const secret = env.KOINONOS_STAGING_SECRET;

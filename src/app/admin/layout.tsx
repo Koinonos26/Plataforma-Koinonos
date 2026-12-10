@@ -10,6 +10,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin/liquidaciones", label: "Liquidaciones", show: !!s && can(s.role, "finance.billing") },
     { href: "/admin/tributario", label: "Tributario", show: !!s && can(s.role, "finance.billing") },
     { href: "/admin/panel", label: "Panel", show: !!s && can(s.role, "executive.panel") },
+    { href: "/admin/equipo", label: "Equipo", show: !!s && can(s.role, "admin.users") },
     { href: "/admin/agente", label: "Agente", show: !!s && can(s.role, "admin.users") },
     { href: "/admin/auditoria", label: "Auditoría", show: !!s && can(s.role, "audit.read") },
     { href: "/presentacion", label: "Modo presentación", show: !!s && presentationEnabled() && (s.role === "ADMIN" || s.role === "SUPER_ADMIN") },

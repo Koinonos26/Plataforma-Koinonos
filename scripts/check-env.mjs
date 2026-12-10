@@ -33,14 +33,30 @@ if (target === "produccion") {
   if (env.APP_ENV !== "production") missing.push("APP_ENV=production");
   if (env.KOINONOS_STAGING_SECRET) missing.push("KOINONOS_STAGING_SECRET no debe existir en producción");
   if (env.PAYMENTS_FAKE === "1") missing.push("PAYMENTS_FAKE debe ser 0");
-  if (env.KMS_PROVIDER === "local" || !env.KMS_PROVIDER) missing.push("KMS_PROVIDER (aws | gcp | azure)");
-  if (env.TRANSBANK_ENV !== "production") missing.push("TRANSBANK_ENV=production");
-  need(["TRANSBANK_WEBPAY_COMMERCE_CODE", "TRANSBANK_WEBPAY_API_KEY", "TRANSBANK_ONECLICK_COMMERCE_CODE", "TRANSBANK_ONECLICK_CHILD_COMMERCE_CODE",
-        "TRANSBANK_ONECLICK_API_KEY", "KHIPU_API_KEY", "KHIPU_WEBHOOK_SECRET", "DTE_API_URL", "DTE_API_KEY",
+  // Llaves de la ficha: mientras no exista el adaptador KMS, el piloto usa llaves como variables
+  // "Sensitive" de Vercel (KMS_PROVIDER=variables), generadas con npm run prod:secretos.
+  if (env.KMS_PROVIDER !== "variables") missing.push("KMS_PROVIDER=variables (el adaptador KMS aws | gcp | azure aún no está programado)");
+  else warn.push("Llaves de la ficha como variables: aceptable para el piloto; programar KMS antes de abrir al público");
+  if (!env.DATA_KEYS_JSON) missing.push("DATA_KEYS_JSON (npm run prod:secretos)");
+  if (env.LOCAL_DATA_KEY_BASE64) missing.push("LOCAL_DATA_KEY_BASE64 no debe existir en producción");
+  need(["JWT_SIGNING_KEY_BASE64"]);
+  // Pagos: basta una pasarela completa; las demás se activan después del piloto.
+  const gateways = {
+    "Webpay Plus": ["TRANSBANK_WEBPAY_COMMERCE_CODE", "TRANSBANK_WEBPAY_API_KEY"],
+    Khipu: ["KHIPU_API_KEY", "KHIPU_WEBHOOK_SECRET"],
+    "Bci Pagos": ["BCIPAGOS_GATEWAY_HOST", "BCIPAGOS_MERCHANT_ID", "BCIPAGOS_API_PASSWORD"],
+  };
+  const ready = Object.entries(gateways).filter(([, vars]) => vars.every((v) => env[v])).map(([name]) => name);
+  if (ready.length === 0) missing.push("Al menos una pasarela de pago completa (Webpay Plus, Khipu o Bci Pagos)");
+  else console.log(`Pasarelas configuradas: ${ready.join(", ")}`);
+  if (env.TRANSBANK_WEBPAY_API_KEY && env.TRANSBANK_ENV !== "production") missing.push("TRANSBANK_ENV=production");
+  if (!env.TRANSBANK_ONECLICK_API_KEY) warn.push("Oneclick sin configurar: no habrá cobro automático de cuotas");
+  need(["DTE_API_URL", "DTE_API_KEY",
         "SII_SPA_RUT", "SII_SPA_GIRO", "SII_SPA_ACTECO", "SII_SPA_ADDRESS", "SII_SPA_COMMUNE",
         "SII_FOUNDATION_RUT", "SII_FOUNDATION_GIRO", "SII_FOUNDATION_ACTECO", "SII_FOUNDATION_ADDRESS", "SII_FOUNDATION_COMMUNE",
-        "BCI_CHARGE_ACCOUNT", "WHATSAPP_APP_SECRET", "LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"]);
-  need(["BCIPAGOS_GATEWAY_HOST", "BCIPAGOS_MERCHANT_ID", "BCIPAGOS_API_PASSWORD"], warn);
+        "LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"]);
+  need(["BCI_CHARGE_ACCOUNT", "WHATSAPP_APP_SECRET"], warn);
+  for (const n of ["SEED_DEMO_PASSWORD", "GOOGLE_STAGING_ADMIN_EMAILS"]) if (env[n]) missing.push(`${n} no debe existir en producción`);
 } else {
   if (env.PAYMENTS_FAKE !== "1" && !env.TRANSBANK_WEBPAY_API_KEY) warn.push("Sin credenciales de pago: use PAYMENTS_FAKE=1 o las de integración de Transbank");
   need(["LIVEKIT_URL", "WHATSAPP_APP_SECRET", "DTE_API_URL", "KHIPU_WEBHOOK_SECRET"], warn);
